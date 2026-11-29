@@ -159,7 +159,7 @@ merged), so the pick is uniform over concepts; `WordJson`, `WordDoc` and `WordMo
 **Impostor help in the app (phase 2):** the compiler emits all clues up to level `high` and a parallel array `reveal`
 (`"clues":["Jardín","Hogar"],"reveal":[1,3]`); the app filters by the setting. Old builds ignore `reveal`.
 
-## 7. Validation (CI, extends `WordAssetsValidationTest`)
+## 7. Validation (CI: `ConceptSourcesValidationTest`, `CompiledWordsValidationTest`)
 
 On the source files: unique ids and id pattern; links reference existing concepts; no self or duplicate links; `es` label
 present unless `todo` or `translatable: false`; label text 1 to 4 words and hint text 1 to 3 words, not blank, no parentheses, no separators (`「」|;`); categories exist
@@ -283,7 +283,7 @@ What the proposals contain (written by sonnet subagents, validated by `proposals
 
 Checked by applying the proposals in a scratch copy and reverting: the clue types alone compile, pass every validator and
 change the lists only by adding `reveal`; the labels alone fail `ConceptSourcesValidationTest` (35 same-label concepts) and
-`WordAssetsValidationTest` (21 duplicate words), which is exactly what the 33 flagged labels would cause.
+the word validator, now `CompiledWordsValidationTest` (21 duplicate words), which is exactly what the 33 flagged labels would cause.
 
 Tested on the emulator (Spanish, debug build with the clue types applied): the Settings > Gameplay chips render and persist, and
 over 30 games the number of clues given matched the expected count for each word at low, normal and high (including the

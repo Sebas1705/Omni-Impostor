@@ -13,8 +13,9 @@ message SettingsPreferences {
     string appLanguage = 7;
     bool forceCompactTables = 8;
     int32 darkTheme = 9;
-    // Version of the bundled word lists that is currently loaded in the word database ("" = unknown).
-    string defaultWordsVersion = 10;
+    // Field 10 held the version of the word lists stored in the database; the words are no longer stored.
+    reserved 10;
+    reserved "defaultWordsVersion";
     // How much the impostor clues give away: 0 normal, 1 low, 2 high.
     int32 clueHelp = 11;
 }

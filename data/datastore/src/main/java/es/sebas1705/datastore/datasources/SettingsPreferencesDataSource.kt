@@ -136,15 +136,6 @@ class SettingsPreferencesDataSource @Inject constructor(
         it.authSessionExpected
     }
 
-    /** Version of the bundled word lists loaded in the word database; empty when it was never recorded. */
-    suspend fun readDefaultWordsVersion(): String = settingsPreferences.data.first().defaultWordsVersion
-
-    suspend fun saveDefaultWordsVersion(
-        version: String
-    ) = settingsPreferences.updateData {
-        it.toBuilder().setDefaultWordsVersion(version).build()
-    }
-
     /**
      * Read
      */
