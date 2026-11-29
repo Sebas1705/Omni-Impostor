@@ -261,13 +261,13 @@ paired word gained the categories of its other-language side), none removed.
 | Impostor help setting (low / normal / high), stored in DataStore | `ClueHelp`, Settings > Gameplay |
 | Clue filter by help level (falls back to all clues when fewer than 3 remain) | `SearchWordsUseCase.selectClues` + `SelectCluesTest` |
 | Proposal pipeline: export, check, review, apply | `scripts/words/proposals.mjs` |
-| AI proposals waiting for review | `data/files/concepts/proposals/` (10 label files, 14 type files) |
 
-The proposals are **not applied**: `concepts.jsonl` and `links.jsonl` are unchanged, so the shipped lists and the app behave exactly as
-after phase 1 until the owner reviews and applies batches. Until clue types are applied every clue is level 1, so the help
-setting has no visible effect yet.
+When phase 2 was built the AI proposals (`data/files/concepts/proposals/`) were still waiting for review, so every clue was level 1
+and the help setting had no visible effect. **That is no longer the case:** the owner reviewed and applied them (Spanish labels in
+section 15, clue types in sections 16 and 17) and the proposal files were deleted. The rest of this section is the state at the
+time of phase 2, kept as history; the figures below were superseded by the sections above.
 
-What the proposals contain (written by sonnet subagents, validated by `proposals.mjs check`):
+What the proposals contained (written by sonnet subagents, validated by `proposals.mjs check`):
 
 - **Spanish labels** for the 2,421 English-only concepts, with their clues translated. Applying all of them would give 1,170 new
   Spanish concepts and merge another 1,251 into Spanish-only concepts that already exist (the same word seen from both
@@ -281,11 +281,11 @@ What the proposals contain (written by sonnet subagents, validated by `proposals
   first to prune, `synonym` and `broader` are what the help level really needs. Note the reveal table makes `part` level 2, so
   `low` hides parts.
 
-Checked by applying the proposals in a scratch copy and reverting: the clue types alone compile, pass every validator and
+Checked at the time by applying the proposals in a scratch copy and reverting: the clue types alone compile, pass every validator and
 change the lists only by adding `reveal`; the labels alone fail `ConceptSourcesValidationTest` (35 same-label concepts) and
 the word validator, now `CompiledWordsValidationTest` (21 duplicate words), which is exactly what the 33 flagged labels would cause.
 
-Tested on the emulator (Spanish, debug build with the clue types applied): the Settings > Gameplay chips render and persist, and
+Tested on the emulator (Spanish, debug build with the clue type proposals applied in a scratch copy): the Settings > Gameplay chips render and persist, and
 over 30 games the number of clues given matched the expected count for each word at low, normal and high (including the
 fallback to all clues when fewer than 3 would remain).
 
@@ -329,7 +329,7 @@ The owner reviewed the Spanish label proposals together with the assistant and a
 Result: 1,154 new Spanish concepts and 1,263 English words folded into existing Spanish ones, no concept left without Spanish
 except the two above. Spanish went from 3,144 to 4,407 words (3,989 concepts), English from 3,484 to 3,531 entries (3,125
 concepts). `proposals.mjs` gained `merge <from> <into>` and `prune`; the clue-type proposals were pruned of 1,909 typed clues
-that no longer exist (6,754 remain, still to be reviewed; the new Spanish concepts have no type proposals yet).
+that no longer exist (6,754 remain; they were reviewed in section 16, and the new Spanish concepts were typed in section 17).
 Checked on the emulator: upgrade from the previous build re-imports 7,938 words and a Spanish game with all categories sees
 3,989 concepts.
 
