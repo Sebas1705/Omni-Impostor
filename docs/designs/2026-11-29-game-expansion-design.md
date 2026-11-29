@@ -1,6 +1,6 @@
 # Game expansion: difficulty, similar-word mode and special roles — design
 
-Status: draft for review · Date: 2026-11-29 · Platform: Android (Jetpack Compose) · Target: 1.6.0 (roles, difficulty) and 1.7.0 (similar word)
+Status: decisions taken 2026-11-29, ready to build · Date: 2026-11-29 · Platform: Android (Jetpack Compose) · Target: 1.6.0 (roles, difficulty) and 1.7.0 (similar word)
 
 ## Goal
 
@@ -31,7 +31,7 @@ So both data-driven features need **new reviewed data**, produced with the pipel
 ## A. Word difficulty
 
 ### Data
-- New optional concept field `difficulty`: `1` everyday word almost everyone knows, `2` known but less common, `3` niche or specialised. One value per concept (language independent); the first review is made against a Spanish-speaking audience, the English side is spot-checked. Open decision 1.
+- New optional concept field `difficulty`: `1` everyday word almost everyone knows, `2` known but less common, `3` niche or specialised. One value per concept (language independent); the first review is made against a Spanish-speaking audience, the English side is spot-checked (decision 1).
 - Proposal kind `difficulty`: `{"id","difficulty","why"}` in batches by category (a category lets the model compare words). Two independent AI passes; where they agree the value is accepted after an owner spot-check of a sample; **where they disagree the owner decides** (same shape as the clue-type review in spec section 16). The disagreement rate is measured after the passes, not assumed.
 - `ConceptCompiler` and its Node twin `scripts/words/lib.mjs` emit `difficulty` per word, parity-tested on the shared fixture. `ConceptSourcesValidationTest` checks the value is 1 to 3, and the release check requires it on every concept once the data is complete (like `todo`).
 - `compile.mjs` report: distribution per category and language, plus clue count by level, to spot categories with an empty level.
@@ -51,7 +51,7 @@ Firebase Analytics event on game end with `difficulty`, `winner`, `rounds` (enum
 - New setting `ImpostorKind { Clue, SimilarWord }`. It is **not** a value of `Modes`, because `Modes` only chooses the impostor count.
 - In `SimilarWord` everyone sees the same kind of card ("Your word"). Civilians get the word, impostors get a **similar word** and do not know they are impostors. A "Clue" impostor with a similar word shown would be just a stronger clue, which `ClueHelp.High` already covers, so the unaware variant is the one that adds a new game.
 - Rules that change: `impostorsKnowEachOther`, `showNumOfImpostors` and the clue-help setting do not apply and are hidden. The "impostor guesses the word" action is removed (nobody knows they are one); votes decide, as in `buildResultIfFinished`. The result screen shows both words.
-- Minimum 4 players (3 players with 1 unaware impostor is a coin flip). Open decision 2.
+- Minimum 4 players (3 players with 1 unaware impostor is a coin flip; decision 2).
 - Interaction with roles: a Blank impostor gets no word and knows it (the classic "Mr. White"); Jester and Detective work as in section C.
 
 ### Data
@@ -85,7 +85,7 @@ Pure function `assignRoles(playerCount, impostors, enabled, random): Map<Int, Pl
 ### Code changes
 - State: replace the stored `impostorPlayerIndexes` by `roles: Map<Int, PlayerRole>` and keep `impostorPlayerIndexes` as a derived property, so the 29 existing references (code and tests) stay valid. Persisted/rotation behaviour must be re-checked because the state is rebuilt from it.
 - `RevealComponents`: the `isImpostor: Boolean` parameter becomes a role (label, icon and container colour per role, contrast checked against `ContrastTest`).
-- `buildResultIfFinished`: add the Jester branch before the others; `recordRankingForWinner` needs a rule for the Jester winner. Today it passes only two winner sets (civilians, impostors) to `recordOfflineMatchResultUseCase` and a `Tie` gives nobody a win, so a Jester win needs a third set or a mapping onto the existing ones (open decision 3).
+- `buildResultIfFinished`: add the Jester branch before the others; `recordRankingForWinner` needs a rule for the Jester winner. Today it passes only two winner sets (civilians, impostors) to `recordOfflineMatchResultUseCase` and a `Tie` gives nobody a win, so a Jester win needs a third set or a mapping onto the existing ones (decision 3: only the Jester scores).
 - Rating step only lists impostors that actually received a clue.
 
 ## D. How the three combine
@@ -128,9 +128,10 @@ Pure function `assignRoles(playerCount, impostors, enabled, random): Map<Int, Pl
 - **Role complexity** in the setup screen: roles are off by default; explanations live next to each switch.
 - **Ratings migration:** existing `clue_ratings` keys (`category_word_clue`) are untouched.
 
-## Open decisions (owner)
-1. Difficulty per concept (one value) or per concept and language?
-2. Similar-word mode: minimum 4 players, and is "unaware impostor" the variant you want (instead of an impostor who knows)?
-3. Ranking when the Jester wins: only the Jester scores, or everyone else is counted as a loss?
-4. Roles on by default or off? (proposal: off)
-5. Names: "Palabra parecida", "Bufón", "Detective", "Impostor en blanco" for the Spanish UI?
+## Decisions (owner, 2026-11-29)
+
+1. **Difficulty:** one value per concept, judged for a Spanish-speaking audience and spot-checked in English.
+2. **Similar-word mode:** the impostor does not know they are one; minimum 4 players.
+3. **Jester win in the ranking:** only the Jester scores a win; everyone else scores nothing (like a tie). This needs a third winner group in `recordOfflineMatchResultUseCase`.
+4. **Special roles:** off by default, switched on in setup.
+5. **Spanish names:** "Palabra parecida", "Bufón", "Detective", "Impostor en blanco" (English: Similar Word, Jester, Detective, Blank Impostor).
