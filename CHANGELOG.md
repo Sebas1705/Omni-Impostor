@@ -5,6 +5,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [v1.5.0] - 2026-11-29
+
 ### Changed (concept graph at runtime)
 - The app now reads the concept map directly (`concepts.jsonl` and `links.jsonl` are bundled as they are) and compiles the playable words on the device, per language and category, the first time a game needs them. The pre-generated word lists, `words_version.txt` and the copy of the words stored in the database are gone: editing a concept is enough, nothing needs regenerating. Words an earlier version stored on the device are deleted on the first launch.
 - A unit test suite keeps the Kotlin compiler equal to the Node one (`ConceptCompilerParityTest` against a shared fixture) and checks the shape of the compiled words (`CompiledWordsValidationTest`): at most 4 words, at least 3 distinct clues, no clue equal to the word, no stray separators, no duplicates in a category.
@@ -33,6 +35,32 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Fixed
 - Word lists: 78 clues that gave the secret word away to the impostor were removed, 7 glued clues were split, 4 duplicate words were merged, aliases were moved out of parentheses and about 85 entries with too few clues got new ones. Existing installs receive them with the next update, since the app compiles the words from the concept map.
 
+<!-- Release notes generated using configuration in .github/release.yml at v1.5.0 -->
+
+## What's Changed
+### Features
+* ci: run heavy Android jobs on the PC runner when it is free by @Sebas1705 in https://github.com/Sebas1705/Omni-Impostor/pull/29
+* feat(words): generate the word lists from a concept map (phase 1) by @Sebas1705 in https://github.com/Sebas1705/Omni-Impostor/pull/27
+* feat(words): impostor help setting and review proposals (phase 2) by @Sebas1705 in https://github.com/Sebas1705/Omni-Impostor/pull/28
+* feat(words): rating calibration and weighted clue draw (phase 3) by @Sebas1705 in https://github.com/Sebas1705/Omni-Impostor/pull/30
+* chore(words): remove the unused words-version setting by @Sebas1705 in https://github.com/Sebas1705/Omni-Impostor/pull/41
+### Documentation
+* docs(words): word collection study and concept map design by @Sebas1705 in https://github.com/Sebas1705/Omni-Impostor/pull/26
+* docs(words): migration report, word map viewer and correction tool by @Sebas1705 in https://github.com/Sebas1705/Omni-Impostor/pull/31
+* feat(words): audit pass over the concept map and about 900 new words by @Sebas1705 in https://github.com/Sebas1705/Omni-Impostor/pull/32
+* feat(words): English labels and clues for the Spanish-only concepts by @Sebas1705 in https://github.com/Sebas1705/Omni-Impostor/pull/33
+* fix(words): fold Whiteboard Marker into Marker, name the footballer Football Player by @Sebas1705 in https://github.com/Sebas1705/Omni-Impostor/pull/34
+* feat(words): 4-word labels, clue-only topic words and a second round of new words by @Sebas1705 in https://github.com/Sebas1705/Omni-Impostor/pull/35
+* feat(words): third round of 651 new words by @Sebas1705 in https://github.com/Sebas1705/Omni-Impostor/pull/36
+* feat(words): fourth round of 640 new words by @Sebas1705 in https://github.com/Sebas1705/Omni-Impostor/pull/37
+* feat(words): fifth round of 650 new words by @Sebas1705 in https://github.com/Sebas1705/Omni-Impostor/pull/38
+* feat(words): sixth round of 720 new words by @Sebas1705 in https://github.com/Sebas1705/Omni-Impostor/pull/39
+* feat(words): compile the concept map on the device by @Sebas1705 in https://github.com/Sebas1705/Omni-Impostor/pull/40
+### Bug fixes
+* fix(words): clean the word lists, validate them and replace stored words when they change by @Sebas1705 in https://github.com/Sebas1705/Omni-Impostor/pull/25
+
+
+**Full Changelog**: https://github.com/Sebas1705/Omni-Impostor/compare/v1.4.1...v1.5.0
 ## [v1.4.1] - 2026-11-01
 
 ### Fixed
