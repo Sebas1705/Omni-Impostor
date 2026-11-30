@@ -1,6 +1,7 @@
 package es.sebas1705.offlinegame.viewmodel
 
 import es.sebas1705.common.mvi.MVIBaseState
+import es.sebas1705.models.PlayerRole
 import es.sebas1705.models.WordModel
 import es.sebas1705.offlinegame.models.OfflineGameResult
 import es.sebas1705.offlinegame.models.OfflineGameStep
@@ -11,7 +12,8 @@ data class OfflineGameState(
     val step: OfflineGameStep = OfflineGameStep.Reveal,
     val players: List<String> = emptyList(),
     val alivePlayerIndexes: Set<Int> = emptySet(),
-    val impostorPlayerIndexes: Set<Int> = emptySet(),
+    /** Role of every player index of this round. */
+    val roles: Map<Int, PlayerRole> = emptyMap(),
     val currentRevealIndex: Int = 0,
     val revealedCurrentCard: Boolean = false,
     val currentSpeakerIndex: Int = 0,
@@ -28,6 +30,12 @@ data class OfflineGameState(
     val clueRatings: Map<String, Boolean> = emptyMap(),
     val ratingsSubmitted: Boolean = false,
 ) : MVIBaseState {
+    /** Players on the impostor team, derived from [roles]. */
+    val impostorPlayerIndexes: Set<Int>
+        get() = roles.filterValues { it.isImpostorTeam }.keys
+
+    fun roleOf(playerIndex: Int): PlayerRole = roles[playerIndex] ?: PlayerRole.Civilian
+
     val hasMoreRevealPlayers: Boolean
         get() = currentRevealIndex < players.lastIndex
 

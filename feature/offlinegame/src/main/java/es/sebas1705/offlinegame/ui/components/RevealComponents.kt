@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import es.sebas1705.common.utlis.UiModePreviews
 import es.sebas1705.core.resources.R
+import es.sebas1705.models.PlayerRole
 import es.sebas1705.offlinegame.viewmodel.OfflineGameState
 import es.sebas1705.ui.components.PrimaryActionButton
 import es.sebas1705.ui.components.SectionHeader
@@ -150,7 +151,7 @@ internal fun RevealHeader(playerIndex: Int, playersSize: Int, currentPlayerName:
 @Composable
 internal fun RevealCard(
     uiState: OfflineGameState,
-    isImpostor: Boolean,
+    role: PlayerRole,
     clue: String,
     word: String,
     dragOffset: Float,
@@ -164,7 +165,7 @@ internal fun RevealCard(
     val cardColor by animateColorAsState(
         targetValue = when {
             !uiState.revealedCurrentCard -> MaterialTheme.colorScheme.primaryContainer
-            isImpostor -> MaterialTheme.colorScheme.errorContainer
+            role.isImpostorTeam -> MaterialTheme.colorScheme.errorContainer
             else -> MaterialTheme.colorScheme.secondaryContainer
         },
         animationSpec = if (uiState.revealedCurrentCard) tween(durationMillis = 400) else snap(),
@@ -213,7 +214,7 @@ internal fun RevealCard(
         ) {
             RevealCardContent(
                 uiState = uiState,
-                isImpostor = isImpostor,
+                role = role,
                 clue = clue,
                 word = word,
                 rotationY = rotationY
@@ -225,12 +226,13 @@ internal fun RevealCard(
 @Composable
 private fun RevealCardContent(
     uiState: OfflineGameState,
-    isImpostor: Boolean,
+    role: PlayerRole,
     clue: String,
     word: String,
     rotationY: Float
 ) {
     val spacing = AppDimens.spacing
+    val isImpostor = role.isImpostorTeam
     val otherImpostorNames = if (isImpostor && uiState.impostorsKnowEachOther) {
         (uiState.impostorPlayerIndexes - uiState.currentRevealIndex)
             .mapNotNull { uiState.players.getOrNull(it) }

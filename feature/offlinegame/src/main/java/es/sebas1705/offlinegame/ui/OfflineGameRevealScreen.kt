@@ -60,7 +60,7 @@ internal fun OfflineGameRevealScreen(
     modifier: Modifier = Modifier,
 ) {
     val playerIndex = uiState.currentRevealIndex
-    val isImpostor = playerIndex in uiState.impostorPlayerIndexes
+    val role = uiState.roleOf(playerIndex)
     val wordEntry = uiState.wordEntry
     val clue = wordEntry?.clue
         ?.getOrNull(playerIndex % (wordEntry.clue.size.coerceAtLeast(1)))
@@ -134,7 +134,7 @@ internal fun OfflineGameRevealScreen(
                     ) {
                         RevealCard(
                             uiState = uiState,
-                            isImpostor = isImpostor,
+                            role = role,
                             clue = clue,
                             word = wordEntry?.word.orEmpty(),
                             dragOffset = dragOffset,
@@ -165,7 +165,7 @@ internal fun OfflineGameRevealScreen(
                     Spacer(Modifier.weight(1f))
                     RevealCard(
                         uiState = uiState,
-                        isImpostor = isImpostor,
+                        role = role,
                         clue = clue,
                         word = wordEntry?.word.orEmpty(),
                         dragOffset = dragOffset,
