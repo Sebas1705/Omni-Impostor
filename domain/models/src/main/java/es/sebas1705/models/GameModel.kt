@@ -9,5 +9,7 @@ data class GameModel(
     val discussionTimerSeconds: Int = 180,
     val impostorsKnowEachOther: Boolean = false,
     val showNumOfImpostors: Boolean = false,
+    /** Special roles switched on for the next game (a subset of [PlayerRole.specials]). */
+    val enabledRoles: Set<PlayerRole> = emptySet(),
 )
 

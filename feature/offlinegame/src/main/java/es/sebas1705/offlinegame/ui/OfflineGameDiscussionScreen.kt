@@ -145,7 +145,7 @@ internal fun OfflineGameDiscussionScreen(
                             index = index,
                             playerName = playerName,
                             isAlive = index in uiState.alivePlayerIndexes,
-                            isImpostor = index in uiState.impostorPlayerIndexes,
+                            role = uiState.roleOf(index),
                             onVotePlayer = onVotePlayer
                         )
                     }
@@ -201,7 +201,7 @@ internal fun OfflineGameDiscussionScreen(
                         index = index,
                         playerName = playerName,
                         isAlive = index in uiState.alivePlayerIndexes,
-                        isImpostor = index in uiState.impostorPlayerIndexes,
+                        role = uiState.roleOf(index),
                         onVotePlayer = onVotePlayer
                     )
                 }

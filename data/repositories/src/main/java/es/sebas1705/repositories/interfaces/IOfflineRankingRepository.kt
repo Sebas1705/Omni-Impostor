@@ -10,5 +10,8 @@ interface IOfflineRankingRepository {
 
     suspend fun incrementImpostorWins(playerName: String): Boolean
 
+    /** A win that belongs to neither role column (the Jester): only the streak grows. */
+    suspend fun incrementOtherWin(playerName: String): Boolean
+
     suspend fun resetCurrentStreak(playerName: String): Boolean
 }

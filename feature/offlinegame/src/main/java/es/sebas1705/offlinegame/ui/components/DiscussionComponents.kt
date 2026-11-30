@@ -46,6 +46,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import es.sebas1705.common.utlis.UiModePreviews
 import es.sebas1705.core.resources.R
+import es.sebas1705.models.PlayerRole
 import es.sebas1705.feature.offlinegame.BuildConfig
 import es.sebas1705.ui.components.AppCard
 import es.sebas1705.ui.components.SectionHeader
@@ -273,7 +274,7 @@ internal fun VotePlayerItem(
     index: Int,
     playerName: String,
     isAlive: Boolean,
-    isImpostor: Boolean,
+    role: PlayerRole,
     onVotePlayer: (Int) -> Unit
 ) {
     val cardColor by animateColorAsState(
@@ -313,8 +314,15 @@ internal fun VotePlayerItem(
                 )
                 if (BuildConfig.DEBUG) {
                     Text(
-                        text = if (isImpostor) stringResource(R.string.core_resources_debug_impostor)
-                        else stringResource(R.string.core_resources_debug_civilian),
+                        text = stringResource(
+                            when (role) {
+                                PlayerRole.Impostor -> R.string.core_resources_debug_impostor
+                                PlayerRole.Blank -> R.string.core_resources_debug_blank
+                                PlayerRole.Jester -> R.string.core_resources_debug_jester
+                                PlayerRole.Detective -> R.string.core_resources_debug_detective
+                                PlayerRole.Civilian -> R.string.core_resources_debug_civilian
+                            }
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.tertiary
                     )
@@ -369,8 +377,8 @@ private fun VotePlayerItemPreview() {
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            VotePlayerItem(0, "Ana", isAlive = true, isImpostor = false, onVotePlayer = {})
-            VotePlayerItem(1, "Luis", isAlive = false, isImpostor = true, onVotePlayer = {})
+            VotePlayerItem(0, "Ana", isAlive = true, role = PlayerRole.Civilian, onVotePlayer = {})
+            VotePlayerItem(1, "Luis", isAlive = false, role = PlayerRole.Impostor, onVotePlayer = {})
         }
     }
 }

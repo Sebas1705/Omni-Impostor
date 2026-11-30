@@ -14,6 +14,8 @@ data class OfflineGameState(
     val alivePlayerIndexes: Set<Int> = emptySet(),
     /** Role of every player index of this round. */
     val roles: Map<Int, PlayerRole> = emptyMap(),
+    /** The two players the Detective is told about (one is an impostor); null without a Detective. */
+    val detectivePair: Pair<Int, Int>? = null,
     val currentRevealIndex: Int = 0,
     val revealedCurrentCard: Boolean = false,
     val currentSpeakerIndex: Int = 0,

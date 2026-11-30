@@ -22,7 +22,7 @@ fun ModeScreen(
     ModeDesign(
         modifier = modifier,
         faceState = faceState,
-        onSave = { selectedMode, selectedImpostors, selectedShowImpostorsInResult, selectedTimer, selectedKnow, selectedShowNumOfImpostors ->
+        onSave = { selectedMode, selectedImpostors, selectedShowImpostorsInResult, selectedTimer, selectedKnow, selectedShowNumOfImpostors, selectedRoles ->
             modeViewModel.eventHandler(
                 ModeIntent.Save(
                     mode = selectedMode,
@@ -30,7 +30,8 @@ fun ModeScreen(
                     showImpostorsInResult = selectedShowImpostorsInResult,
                     discussionTimerSeconds = selectedTimer,
                     impostorsKnowEachOther = selectedKnow,
-                    showNumOfImpostors = selectedShowNumOfImpostors
+                    showNumOfImpostors = selectedShowNumOfImpostors,
+                    enabledRoles = selectedRoles
                 )
             )
             onBack()

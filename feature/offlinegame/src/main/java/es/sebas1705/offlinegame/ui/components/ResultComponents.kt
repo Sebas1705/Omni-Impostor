@@ -24,6 +24,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Balance
 import androidx.compose.material.icons.outlined.EmojiEvents
 import androidx.compose.material.icons.outlined.HowToVote
+import androidx.compose.material.icons.outlined.EmojiEmotions
 import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.People
 import androidx.compose.material.icons.outlined.TheaterComedy
@@ -53,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import es.sebas1705.common.utlis.UiModePreviews
 import es.sebas1705.core.resources.R
 import es.sebas1705.core.resources.Sounds
+import es.sebas1705.models.PlayerRole
 import es.sebas1705.offlinegame.models.OfflineWinner
 import es.sebas1705.ui.components.AppCard
 import es.sebas1705.ui.components.PrimaryActionButton
@@ -122,16 +124,19 @@ internal fun ResultWinnerCard(
     val containerColor = when (winner) {
         OfflineWinner.Civilians -> scheme.secondary
         OfflineWinner.Impostors -> scheme.error
+        OfflineWinner.Jester,
         OfflineWinner.Tie -> scheme.tertiary
     }
     val contentColor = when (winner) {
         OfflineWinner.Civilians -> scheme.onSecondary
         OfflineWinner.Impostors -> scheme.onError
+        OfflineWinner.Jester,
         OfflineWinner.Tie -> scheme.onTertiary
     }
     val icon = when (winner) {
         OfflineWinner.Civilians -> Icons.Outlined.EmojiEvents
         OfflineWinner.Impostors -> Icons.Outlined.TheaterComedy
+        OfflineWinner.Jester -> Icons.Outlined.EmojiEmotions
         OfflineWinner.Tie -> Icons.Outlined.Balance
     }
 
@@ -304,7 +309,7 @@ private fun ResultVotesCard(
 @Composable
 internal fun ResultPlayerRolesCard(
     players: List<String>,
-    impostorIndexes: Set<Int>,
+    roles: Map<Int, PlayerRole>,
     showImpostorsInResult: Boolean,
     modifier: Modifier = Modifier
 ) {
@@ -318,10 +323,18 @@ internal fun ResultPlayerRolesCard(
             verticalArrangement = Arrangement.spacedBy(AppDimens.spacing.sm)
         ) {
             players.forEachIndexed { index, name ->
-                val isImpostor = index in impostorIndexes
+                val role = roles[index] ?: PlayerRole.Civilian
+                val isImpostor = role.isImpostorTeam
                 val showRole = showImpostorsInResult || !isImpostor
+                // Special roles are named; the plain impostor stays unnamed so hiding impostors still hides them.
+                val roleName = when {
+                    role == PlayerRole.Jester -> stringResource(R.string.core_resources_role_name_jester)
+                    role == PlayerRole.Detective -> stringResource(R.string.core_resources_role_name_detective)
+                    role == PlayerRole.Blank && showRole -> stringResource(R.string.core_resources_role_name_blank)
+                    else -> null
+                }
                 StatusChip(
-                    text = name,
+                    text = if (roleName != null) "$name · $roleName" else name,
                     variant = if (showRole && isImpostor) StatusChipVariant.Error else StatusChipVariant.Ready,
                     icon = if (showRole && isImpostor) Icons.Outlined.TheaterComedy else Icons.Outlined.People
                 )
@@ -419,7 +432,11 @@ private fun ResultDetailsPreview() {
         ) {
             ResultDetailsCard("Volcano", listOf("Ana", "Luis"), showImpostors = true)
             ResultVotesRow(correctVotes = 3, incorrectVotes = 1)
-            ResultPlayerRolesCard(listOf("Ana", "Luis", "Eva"), setOf(0, 1), showImpostorsInResult = true)
+            ResultPlayerRolesCard(
+                listOf("Ana", "Luis", "Eva", "Sol"),
+                mapOf(0 to PlayerRole.Impostor, 1 to PlayerRole.Jester, 2 to PlayerRole.Civilian, 3 to PlayerRole.Detective),
+                showImpostorsInResult = true
+            )
         }
     }
 }

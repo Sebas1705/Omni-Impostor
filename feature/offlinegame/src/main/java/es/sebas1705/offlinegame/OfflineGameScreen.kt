@@ -36,6 +36,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import es.sebas1705.core.resources.R
 import es.sebas1705.models.Categories
 import es.sebas1705.models.Modes
+import es.sebas1705.models.PlayerRole
 import es.sebas1705.offlinegame.models.OfflineGameStep
 import es.sebas1705.offlinegame.models.screenLogD
 import es.sebas1705.offlinegame.models.screenLogI
@@ -52,6 +53,7 @@ import kotlinx.collections.immutable.ImmutableSet
 private const val PHASE_TRANSITION_DURATION_MS = 350
 
 @Composable
+@Suppress("LongParameterList")
 fun OfflineGameScreen(
     players: ImmutableList<String>,
     categories: ImmutableSet<Categories>,
@@ -62,6 +64,7 @@ fun OfflineGameScreen(
     impostorsKnowEachOther: Boolean,
     showNumOfImpostors: Boolean,
     modifier: Modifier = Modifier,
+    enabledRoles: Set<PlayerRole> = emptySet(),
     onBack: () -> Unit = {},
     viewModel: OfflineGameViewModel = hiltViewModel()
 ) {
@@ -80,7 +83,8 @@ fun OfflineGameScreen(
                 impostors = impostors,
                 discussionTimerSeconds = discussionTimerSeconds,
                 impostorsKnowEachOther = impostorsKnowEachOther,
-                showNumOfImpostors = showNumOfImpostors
+                showNumOfImpostors = showNumOfImpostors,
+                enabledRoles = enabledRoles
             )
         )
     }
@@ -243,7 +247,7 @@ private fun OfflineGameDesign(
                         result = uiState.result,
                         showImpostorsInResult = showImpostorsInResult,
                         players = uiState.players,
-                        impostorIndexes = uiState.impostorPlayerIndexes,
+                        roles = uiState.roles,
                         onBack = onBack,
                         onRateClues = onRateClues
                     )

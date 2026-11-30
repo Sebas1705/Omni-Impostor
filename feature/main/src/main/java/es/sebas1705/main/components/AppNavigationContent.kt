@@ -28,6 +28,7 @@ import es.sebas1705.login.LoginScreen
 import es.sebas1705.main.AppGraph
 import es.sebas1705.models.Categories
 import es.sebas1705.models.Modes
+import es.sebas1705.models.PlayerRole
 import es.sebas1705.offlinegame.OfflineGameScreen
 import es.sebas1705.splash.SplashScreen
 import kotlinx.collections.immutable.toImmutableList
@@ -130,7 +131,7 @@ internal fun AppNavigationContent(
                         appNavLogD("event open_debug_tools")
                         backStack.push(AppGraph.DebugToolsScreen)
                     },
-                    onOpenOfflineGame = { players, categories, modeName, impostors, showImpostorsInResult, discussionTimerSeconds, impostorsKnowEachOther, showNumOfImpostors ->
+                    onOpenOfflineGame = { players, categories, modeName, impostors, showImpostorsInResult, discussionTimerSeconds, impostorsKnowEachOther, showNumOfImpostors, enabledRoles ->
                         appNavLogI(
                             "event open_offline_game players=${players.size} categories=${categories.size} " +
                                 "mode=$modeName impostors=$impostors showImpostorsInResult=$showImpostorsInResult " +
@@ -145,7 +146,8 @@ internal fun AppNavigationContent(
                                 showImpostorsInResult = showImpostorsInResult,
                                 discussionTimerSeconds = discussionTimerSeconds,
                                 impostorsKnowEachOther = impostorsKnowEachOther,
-                                showNumOfImpostors = showNumOfImpostors
+                                showNumOfImpostors = showNumOfImpostors,
+                                enabledRoles = enabledRoles
                             )
                         )
                     },
@@ -169,6 +171,9 @@ internal fun AppNavigationContent(
                     discussionTimerSeconds = route.discussionTimerSeconds,
                     impostorsKnowEachOther = route.impostorsKnowEachOther,
                     showNumOfImpostors = route.showNumOfImpostors,
+                    enabledRoles = route.enabledRoles
+                        .mapNotNull { name -> PlayerRole.entries.firstOrNull { it.name == name } }
+                        .toSet(),
                     onBack = {
                         appNavLogI("event offline_back")
                         backStack.pop()

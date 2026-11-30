@@ -48,6 +48,7 @@ class FaceViewModel @Inject constructor(
                         discussionTimerSeconds = game.discussionTimerSeconds,
                         impostorsKnowEachOther = game.impostorsKnowEachOther,
                         showNumOfImpostors = game.showNumOfImpostors,
+                        enabledRoles = game.enabledRoles,
                         errorMessage = null,
                     )
                 }

@@ -10,6 +10,7 @@ import es.sebas1705.game.words.SubmitClueRatingsUseCase
 import es.sebas1705.models.Categories
 import es.sebas1705.models.ClueRating
 import es.sebas1705.models.Modes
+import es.sebas1705.models.PlayerRole
 import es.sebas1705.models.WordModel
 import es.sebas1705.offlinegame.models.OfflineGameStep
 import es.sebas1705.offlinegame.models.OfflineWinner
@@ -177,6 +178,7 @@ class OfflineGameViewModelTest {
                 eq(names.toSet()),
                 eq(names.filterIndexed { i, _ -> i != impostor }.toSet()),
                 eq(emptySet()),
+                eq(emptySet()),
             )
         }
     }
@@ -209,7 +211,7 @@ class OfflineGameViewModelTest {
         assertEquals(OfflineWinner.Tie, requireNotNull(state.result).winner)
         verify(soundPool).play(Sounds.SND_BOWING, 1f)
         verifyBlocking(recordMatch, times(1)) {
-            invoke(eq(names.toSet()), eq(emptySet()), eq(emptySet()))
+            invoke(eq(names.toSet()), eq(emptySet()), eq(emptySet()), eq(emptySet()))
         }
     }
 
@@ -229,7 +231,7 @@ class OfflineGameViewModelTest {
         verify(soundPool).play(Sounds.SND_LOSE, 1f)
         val impostorNames = state.impostorPlayerIndexes.map { state.players[it] }.toSet()
         verifyBlocking(recordMatch, times(1)) {
-            invoke(eq(setOf("A", "B", "C", "D", "E")), eq(emptySet()), eq(impostorNames))
+            invoke(eq(setOf("A", "B", "C", "D", "E")), eq(emptySet()), eq(impostorNames), eq(emptySet()))
         }
     }
 
@@ -267,7 +269,7 @@ class OfflineGameViewModelTest {
         verify(soundPool).play(Sounds.SND_LOSE, 1f)
         val impostorNames = state.impostorPlayerIndexes.map { state.players[it] }.toSet()
         verifyBlocking(recordMatch, times(1)) {
-            invoke(eq(names.toSet()), eq(emptySet()), eq(impostorNames))
+            invoke(eq(names.toSet()), eq(emptySet()), eq(impostorNames), eq(emptySet()))
         }
     }
 
@@ -430,6 +432,134 @@ class OfflineGameViewModelTest {
 
     // endregion
 
+    // region special roles
+
+    private val sixPlayers = listOf("Ana", "Beto", "Carla", "Dani", "Eva", "Fran")
+
+    private fun indexOf(role: PlayerRole) = state.roles.entries.single { it.value == role }.key
+
+    @Test
+    fun `no special role is dealt unless it is switched on`() {
+        startDiscussion(players = sixPlayers, impostors = 2)
+
+        assertTrue(state.roles.values.all { it == PlayerRole.Civilian || it == PlayerRole.Impostor })
+        assertNull(state.detectivePair)
+    }
+
+    @Test
+    fun `enabled roles are dealt once each and the impostor count stays the same`() {
+        startDiscussion(players = sixPlayers, impostors = 2, enabledRoles = PlayerRole.specials.toSet())
+
+        PlayerRole.specials.forEach { role ->
+            assertEquals("$role", 1, state.roles.values.count { it == role })
+        }
+        assertEquals(2, state.impostorPlayerIndexes.size)
+    }
+
+    @Test
+    fun `the detective is told a pair with exactly one impostor and never themselves`() {
+        repeat(20) {
+            vm = newViewModel()
+            init(players = sixPlayers, enabledRoles = setOf(PlayerRole.Detective))
+            val detective = indexOf(PlayerRole.Detective)
+            val (a, b) = requireNotNull(state.detectivePair)
+
+            assertTrue(detective != a && detective != b)
+            assertEquals(1, listOf(a, b).count { state.roleOf(it).isImpostorTeam })
+        }
+    }
+
+    @Test
+    fun `voting out the jester ends the game at once and only the jester scores`() {
+        startDiscussion(players = sixPlayers, enabledRoles = setOf(PlayerRole.Jester))
+        val jester = indexOf(PlayerRole.Jester)
+
+        send(OfflineGameIntent.VotePlayer(jester))
+
+        val result = requireNotNull(state.result)
+        assertEquals(OfflineGameStep.Result, state.step)
+        assertEquals(OfflineWinner.Jester, result.winner)
+        assertEquals(0, result.correctVotes)
+        assertEquals(1, result.incorrectVotes)
+        verify(soundPool).play(Sounds.SND_WIN, 1f)
+        verifyBlocking(recordMatch, times(1)) {
+            invoke(eq(sixPlayers.toSet()), eq(emptySet()), eq(emptySet()), eq(setOf(sixPlayers[jester])))
+        }
+    }
+
+    @Test
+    fun `the jester does not win when the civilians do`() {
+        startDiscussion(players = sixPlayers, enabledRoles = setOf(PlayerRole.Jester))
+        val jester = indexOf(PlayerRole.Jester)
+        val impostor = state.impostorPlayerIndexes.single()
+
+        send(OfflineGameIntent.VotePlayer(impostor))
+
+        assertEquals(OfflineWinner.Civilians, requireNotNull(state.result).winner)
+        val winners = sixPlayers.filterIndexed { i, _ -> i != impostor && i != jester }.toSet()
+        verifyBlocking(recordMatch, times(1)) {
+            invoke(eq(sixPlayers.toSet()), eq(winners), eq(emptySet()), eq(emptySet()))
+        }
+    }
+
+    @Test
+    fun `the jester counts as a civilian when the impostors outnumber the group`() {
+        startDiscussion(players = sixPlayers, impostors = 2, enabledRoles = setOf(PlayerRole.Jester))
+        val civilians = state.roles.filterValues { it == PlayerRole.Civilian }.keys.toList()
+
+        // 6 players: 2 impostors, the jester and 3 civilians. Removing 2 civilians leaves 2 impostors against 2.
+        send(OfflineGameIntent.VotePlayer(civilians[0]))
+        send(OfflineGameIntent.VotePlayer(civilians[1]))
+        assertEquals(OfflineGameStep.Discussion, state.step)
+
+        send(OfflineGameIntent.VotePlayer(civilians[2]))
+        assertEquals(OfflineWinner.Impostors, requireNotNull(state.result).winner)
+    }
+
+    @Test
+    fun `the blank impostor counts as an impostor when voted`() {
+        startDiscussion(players = sixPlayers, impostors = 2, enabledRoles = setOf(PlayerRole.Blank))
+        val blank = indexOf(PlayerRole.Blank)
+        val impostor = indexOf(PlayerRole.Impostor)
+
+        send(OfflineGameIntent.VotePlayer(blank))
+        assertEquals(1, state.correctVotes)
+        assertEquals(OfflineGameStep.Discussion, state.step)
+
+        send(OfflineGameIntent.VotePlayer(impostor))
+        assertEquals(OfflineWinner.Civilians, requireNotNull(state.result).winner)
+    }
+
+    @Test
+    fun `impostor winners include the blank impostor`() {
+        startDiscussion(players = sixPlayers, impostors = 2, enabledRoles = setOf(PlayerRole.Blank))
+        val impostors = state.impostorPlayerIndexes
+
+        send(OfflineGameIntent.SubmitGuess("arbol"))
+
+        verifyBlocking(recordMatch, times(1)) {
+            invoke(
+                eq(sixPlayers.toSet()),
+                eq(emptySet()),
+                eq(sixPlayers.filterIndexed { i, _ -> i in impostors }.toSet()),
+                eq(emptySet()),
+            )
+        }
+    }
+
+    @Test
+    fun `only plain impostors have a clue to rate`() {
+        startDiscussion(players = sixPlayers, impostors = 2, enabledRoles = setOf(PlayerRole.Blank))
+        send(OfflineGameIntent.SubmitGuess("arbol"))
+        send(OfflineGameIntent.GoToRating)
+
+        val arranged = state.wordEntry!!.clue
+        val expected = arranged[indexOf(PlayerRole.Impostor) % arranged.size]
+        assertEquals(mapOf(expected to true), state.clueRatings)
+    }
+
+    // endregion
+
     // region helpers
 
     private val context get() = RuntimeEnvironment.getApplication()
@@ -453,6 +583,7 @@ class OfflineGameViewModelTest {
         mode: Modes = Modes.Classic,
         impostors: Int = 1,
         timerSeconds: Int = 3,
+        enabledRoles: Set<PlayerRole> = emptySet(),
     ) = OfflineGameIntent.Initialize(
         players = players,
         categories = setOf(Categories.ANIMALS),
@@ -461,10 +592,16 @@ class OfflineGameViewModelTest {
         discussionTimerSeconds = timerSeconds,
         impostorsKnowEachOther = false,
         showNumOfImpostors = false,
+        enabledRoles = enabledRoles,
     )
 
-    private fun init(players: List<String> = names, impostors: Int = 1, timerSeconds: Int = 3) {
-        send(initialize(players, impostors = impostors, timerSeconds = timerSeconds))
+    private fun init(
+        players: List<String> = names,
+        impostors: Int = 1,
+        timerSeconds: Int = 3,
+        enabledRoles: Set<PlayerRole> = emptySet(),
+    ) {
+        send(initialize(players, impostors = impostors, timerSeconds = timerSeconds, enabledRoles = enabledRoles))
         awaitUntil { it.wordEntry != null }
     }
 
@@ -472,8 +609,9 @@ class OfflineGameViewModelTest {
         players: List<String> = names,
         impostors: Int = 1,
         timerSeconds: Int = 3,
+        enabledRoles: Set<PlayerRole> = emptySet(),
     ) {
-        init(players, impostors, timerSeconds)
+        init(players, impostors, timerSeconds, enabledRoles)
         repeat(players.size) {
             send(OfflineGameIntent.MarkRevealDone)
             send(OfflineGameIntent.NextRevealPlayer)
