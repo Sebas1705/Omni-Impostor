@@ -155,7 +155,8 @@ class OfflineGameViewModel internal constructor(
                 "impostorCount=$impostorCount"
         )
 
-        val impostorIndexes = players.indices.shuffled().take(impostorCount).toSet()
+        val roles = RoleAssignment.assign(players.size, impostorCount)
+        val impostorIndexes = roles.filterValues { it.isImpostorTeam }.keys
         val startingPlayerIndex = players.indices.random()
 
         logD(
@@ -171,7 +172,7 @@ class OfflineGameViewModel internal constructor(
                 step = OfflineGameStep.Reveal,
                 players = players,
                 alivePlayerIndexes = players.indices.toSet(),
-                impostorPlayerIndexes = impostorIndexes,
+                roles = roles,
                 currentRevealIndex = 0,
                 revealedCurrentCard = false,
                 currentSpeakerIndex = startingPlayerIndex,
