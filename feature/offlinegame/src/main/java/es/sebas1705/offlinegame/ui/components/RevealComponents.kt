@@ -6,6 +6,7 @@ import androidx.annotation.StringRes
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.Color
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
@@ -21,6 +22,7 @@ import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -31,9 +33,12 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.EmojiEmotions
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.People
 import androidx.compose.material.icons.outlined.Person
@@ -46,10 +51,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -69,9 +79,10 @@ import es.sebas1705.ui.theme.AppTheme
 import es.sebas1705.ui.theme.cardShape
 import kotlin.math.roundToInt
 
-private const val REVEAL_THRESHOLD_PX = -180f
-private const val REVEALED_OFFSET_PX = -280f
+private const val REVEAL_THRESHOLD_DP = 60
+private const val REVEAL_MAX_LIFT_DP = 96
 private const val REVEAL_CARD_MIN_HEIGHT_DP = 260
+private const val COMPACT_CARD_HEIGHT_DP = 260
 private const val ARROW_BOB_DP = 10f
 private const val ARROW_BOB_MS = 700
 
@@ -160,14 +171,26 @@ internal fun RevealCard(
     role: PlayerRole,
     clue: String,
     word: String,
-    dragOffset: Float,
     rotationY: Float,
-    density: Float,
     fillHeight: Boolean = false,
-    onDragOffsetChange: (Float) -> Unit,
     onRevealDone: () -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
+    val density = LocalDensity.current
+    val revealThreshold = with(density) { REVEAL_THRESHOLD_DP.dp.toPx() }
+    val maxLift = with(density) { REVEAL_MAX_LIFT_DP.dp.toPx() }
+    // The card only lifts while the finger drags it; once released it rests in its slot, so the
+    // revealed face is never pushed under the top bar.
+    var dragOffset by remember(uiState.currentRevealIndex) { mutableFloatStateOf(0f) }
+    val lift by animateFloatAsState(
+        targetValue = dragOffset,
+        animationSpec = if (dragOffset == 0f) spring() else snap(),
+        label = "reveal_card_lift"
+    )
+    val reveal = {
+        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        onRevealDone()
+    }
     val cardColor by animateColorAsState(
         targetValue = when {
             !uiState.revealedCurrentCard -> MaterialTheme.colorScheme.primaryContainer
@@ -182,49 +205,87 @@ internal fun RevealCard(
         Card(
             modifier = Modifier
                 .fillMaxWidth()
-                .then(
-                    if (fillHeight) Modifier.fillMaxHeight()
-                    else Modifier.heightIn(min = REVEAL_CARD_MIN_HEIGHT_DP.dp)
-                )
-                .offset { IntOffset(0, dragOffset.roundToInt()) }
+                .then(if (fillHeight) Modifier.fillMaxHeight() else Modifier)
+                .offset { IntOffset(0, lift.roundToInt()) }
                 .graphicsLayer {
                     this.rotationY = rotationY
-                    cameraDistance = 16f * density
+                    cameraDistance = 16f * density.density
                 }
                 .draggable(
                     orientation = Orientation.Vertical,
+                    // Once revealed, vertical gestures belong to the scrollable face.
+                    enabled = !uiState.revealedCurrentCard,
                     state = rememberDraggableState { delta ->
-                        if (!uiState.revealedCurrentCard) {
-                            onDragOffsetChange((dragOffset + delta).coerceIn(REVEALED_OFFSET_PX, 0f))
-                        }
+                        dragOffset = (dragOffset + delta).coerceIn(-maxLift, 0f)
                     },
                     onDragStopped = {
-                        if (dragOffset <= REVEAL_THRESHOLD_PX) {
-                            onDragOffsetChange(REVEALED_OFFSET_PX)
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            onRevealDone()
-                        } else {
-                            onDragOffsetChange(0f)
-                        }
+                        if (dragOffset <= -revealThreshold) reveal()
+                        dragOffset = 0f
                     }
                 ),
             onClick = {
-                if (!uiState.revealedCurrentCard) {
-                    onDragOffsetChange(REVEALED_OFFSET_PX)
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    onRevealDone()
-                }
+                if (!uiState.revealedCurrentCard) reveal()
             },
             shape = MaterialTheme.cardShape,
             colors = CardDefaults.cardColors(containerColor = cardColor),
             elevation = CardDefaults.cardElevation(defaultElevation = AppDimens.elevation.high)
         ) {
-            RevealCardContent(
-                uiState = uiState,
-                role = role,
-                clue = clue,
-                word = word,
-                rotationY = rotationY
+            RevealCardBody(
+                playerIndex = uiState.currentRevealIndex,
+                scrollable = uiState.revealedCurrentCard,
+                fillHeight = fillHeight
+            ) { compact ->
+                RevealCardContent(
+                    uiState = uiState,
+                    role = role,
+                    clue = clue,
+                    word = word,
+                    rotationY = rotationY,
+                    compact = compact
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Centers the face inside the card. On a card that is short for the current font scale (a phone in
+ * landscape with large text) the face is laid out compactly, and scrolls if it still does not fit.
+ */
+@Composable
+private fun RevealCardBody(
+    playerIndex: Int,
+    scrollable: Boolean,
+    fillHeight: Boolean,
+    content: @Composable (compact: Boolean) -> Unit
+) {
+    // Keyed so that a player never inherits the previous player's scroll position.
+    val scrollState = key(playerIndex) { rememberScrollState() }
+    val heightModifier = if (fillHeight) Modifier.fillMaxHeight() else Modifier
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth().then(heightModifier)) {
+        val compact = maxHeight < (COMPACT_CARD_HEIGHT_DP * LocalDensity.current.fontScale).dp
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(
+                    if (fillHeight) Modifier.fillMaxHeight()
+                    else Modifier.heightIn(min = REVEAL_CARD_MIN_HEIGHT_DP.dp)
+                )
+                .verticalScroll(scrollState, enabled = scrollable),
+            contentAlignment = Alignment.Center
+        ) {
+            content(compact)
+        }
+        // Sits in a corner, inside the horizontal padding of the face, so it never covers the text.
+        if (scrollable && scrollState.canScrollForward) {
+            Icon(
+                imageVector = Icons.Outlined.KeyboardArrowDown,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(AppDimens.spacing.xs)
+                    .background(color = MaterialTheme.colorScheme.surface, shape = CircleShape)
             )
         }
     }
@@ -236,7 +297,8 @@ private fun RevealCardContent(
     role: PlayerRole,
     clue: String,
     word: String,
-    rotationY: Float
+    rotationY: Float,
+    compact: Boolean
 ) {
     Column(
         modifier = Modifier
@@ -244,12 +306,15 @@ private fun RevealCardContent(
             .graphicsLayer {
                 if (rotationY > 90f) this.rotationY = 180f
             }
-            .padding(AppDimens.spacing.xl),
+            .padding(
+                horizontal = AppDimens.spacing.xl,
+                vertical = if (compact) AppDimens.spacing.sm else AppDimens.spacing.xl
+            ),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         if (uiState.revealedCurrentCard) {
-            RevealedRoleFace(uiState = uiState, role = role, clue = clue, word = word)
+            RevealedRoleFace(uiState = uiState, role = role, clue = clue, word = word, compact = compact)
         } else {
             HiddenCardFace(playerName = uiState.currentPlayerName)
         }
@@ -294,17 +359,21 @@ private fun RevealedRoleFace(
     uiState: OfflineGameState,
     role: PlayerRole,
     clue: String,
-    word: String
+    word: String,
+    compact: Boolean
 ) {
     val spacing = AppDimens.spacing
     val onFace = role.onFaceColor()
-    Icon(
-        imageVector = role.icon(),
-        contentDescription = null,
-        modifier = Modifier.size(56.dp),
-        tint = onFace
-    )
-    Spacer(Modifier.height(spacing.sm))
+    // The icon is decorative, so it is the first thing to go when height is scarce.
+    if (!compact) {
+        Icon(
+            imageVector = role.icon(),
+            contentDescription = null,
+            modifier = Modifier.size(56.dp),
+            tint = onFace
+        )
+        Spacer(Modifier.height(spacing.sm))
+    }
     Text(
         text = stringResource(role.titleRes()),
         style = MaterialTheme.typography.headlineSmall,
@@ -318,7 +387,9 @@ private fun RevealedRoleFace(
             role == PlayerRole.Impostor -> stringResource(R.string.core_resources_clue_prefix, clue)
             else -> stringResource(R.string.core_resources_word_prefix, word)
         },
-        style = MaterialTheme.typography.titleLarge,
+        // The Blank Impostor gets a whole sentence here instead of a word or a clue.
+        style = if (compact && role == PlayerRole.Blank) MaterialTheme.typography.bodyLarge
+        else MaterialTheme.typography.titleLarge,
         color = onFace,
         textAlign = TextAlign.Center
     )

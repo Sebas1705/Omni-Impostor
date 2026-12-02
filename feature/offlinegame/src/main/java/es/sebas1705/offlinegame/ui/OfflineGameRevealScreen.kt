@@ -27,14 +27,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -49,7 +47,6 @@ import es.sebas1705.offlinegame.viewmodel.OfflineGameState
 import es.sebas1705.ui.components.PrimaryActionButton
 import es.sebas1705.ui.theme.AppDimens
 
-private const val REVEALED_OFFSET_PX = -280f
 private val LANDSCAPE_BREAKPOINT = 600.dp
 
 @Composable
@@ -66,7 +63,6 @@ internal fun OfflineGameRevealScreen(
         ?.getOrNull(playerIndex % (wordEntry.clue.size.coerceAtLeast(1)))
         .orEmpty()
 
-    var dragOffset by remember(playerIndex) { mutableFloatStateOf(0f) }
     // rememberSaveable survives rotation; a plain remember would reset the overlay on config change,
     // causing the current player's card to be visible to the wrong player.
     var showPassPhoneOverlay by rememberSaveable(playerIndex) { mutableStateOf(false) }
@@ -75,14 +71,12 @@ internal fun OfflineGameRevealScreen(
         animationSpec = if (uiState.revealedCurrentCard) tween(durationMillis = 600) else snap(),
         label = "reveal_card_rotation"
     )
-    val density = LocalDensity.current
 
     LaunchedEffect(uiState.revealedCurrentCard, playerIndex) {
         screenLogD(
             "reveal phase playerIndex=$playerIndex player=${uiState.currentPlayerName} " +
                 "revealed=${uiState.revealedCurrentCard}"
         )
-        dragOffset = if (uiState.revealedCurrentCard) REVEALED_OFFSET_PX else 0f
     }
 
     Box(modifier = modifier) {
@@ -137,11 +131,8 @@ internal fun OfflineGameRevealScreen(
                             role = role,
                             clue = clue,
                             word = wordEntry?.word.orEmpty(),
-                            dragOffset = dragOffset,
                             rotationY = rotationY,
-                            density = density.density,
                             fillHeight = true,
-                            onDragOffsetChange = { dragOffset = it },
                             onRevealDone = onRevealDone
                         )
                     }
@@ -162,19 +153,24 @@ internal fun OfflineGameRevealScreen(
                         currentRevealIndex = playerIndex,
                         totalPlayers = uiState.players.size
                     )
-                    Spacer(Modifier.weight(1f))
-                    RevealCard(
-                        uiState = uiState,
-                        role = role,
-                        clue = clue,
-                        word = wordEntry?.word.orEmpty(),
-                        dragOffset = dragOffset,
-                        rotationY = rotationY,
-                        density = density.density,
-                        onDragOffsetChange = { dragOffset = it },
-                        onRevealDone = onRevealDone
-                    )
-                    Spacer(Modifier.weight(1f))
+                    // The card takes whatever height is left, so a tall face scrolls instead of
+                    // pushing the button off screen.
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .padding(vertical = AppDimens.spacing.sm),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        RevealCard(
+                            uiState = uiState,
+                            role = role,
+                            clue = clue,
+                            word = wordEntry?.word.orEmpty(),
+                            rotationY = rotationY,
+                            onRevealDone = onRevealDone
+                        )
+                    }
                     RevealGameInfoBar(
                         totalPlayers = uiState.players.size,
                         impostorCount = uiState.impostorPlayerIndexes.size,

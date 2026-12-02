@@ -5,6 +5,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed (offline role reveal)
+- The revealed card no longer stays shifted up: on tablets in landscape its icon and role title ended up behind the top bar. The card now only lifts while it is dragged, with the swipe distance measured in dp instead of raw pixels, and the face is centred in the card.
+- On short cards with a large font (a phone in landscape) the face drops the decorative icon and, if it still does not fit, scrolls and shows an arrow.
+
 ## [v1.5.0] - 2026-11-29
 
 ### Changed (concept graph at runtime)
