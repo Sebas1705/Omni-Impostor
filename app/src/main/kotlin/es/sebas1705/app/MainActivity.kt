@@ -2,28 +2,29 @@ package es.sebas1705.app
 
 import android.os.Bundle
 import android.os.Handler
+import android.os.LocaleList
 import android.os.Looper
 import android.view.WindowInsets
 import android.view.WindowInsetsController
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.appcompat.app.AppCompatActivity
 import dagger.hilt.android.AndroidEntryPoint
 import es.sebas1705.common.utlis.extensions.types.logI
 import es.sebas1705.domain.managers.MediaPlayerManager
 import es.sebas1705.main.AppNav
-import java.util.Locale
 import javax.inject.Inject
 
 
 /**
- * Main activity of the app
+ * Main activity of the app. It is an [AppCompatActivity] because the language chosen in the app is
+ * applied through AppCompat, which ignores plain activities.
  *
  * @since 0.1.0
  * @author Sebas1705 01/03/2025
  */
 @AndroidEntryPoint
-class MainActivity : ComponentActivity() {
+class MainActivity : AppCompatActivity() {
 
     @Inject
     lateinit var mediaPlayerManager: MediaPlayerManager
@@ -37,7 +38,7 @@ class MainActivity : ComponentActivity() {
      */
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        applySelectedLocaleToResources()
+        syncDefaultLocale()
 
         enableEdgeToEdge()
         window.decorView.apply {
@@ -90,12 +91,12 @@ class MainActivity : ComponentActivity() {
         mediaPlayerManager.onAppForeground()
     }
 
-    private fun applySelectedLocaleToResources() {
-        val locale = Locale.getDefault()
-
-        val updatedConfiguration = resources.configuration
-        updatedConfiguration.setLocale(locale)
-        resources.updateConfiguration(updatedConfiguration, resources.displayMetrics)
+    /**
+     * Strings built outside the UI follow the default locale. Below API 33 AppCompat only localizes
+     * the activity, and every configuration change resets the default to the system language.
+     */
+    private fun syncDefaultLocale() {
+        LocaleList.setDefault(resources.configuration.locales)
     }
 
 }

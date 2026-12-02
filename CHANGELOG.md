@@ -5,6 +5,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed (app language)
+- The language chosen in the app survives rotating the device, other configuration changes and restarting the app. It used to fall back to the system language after a rotation until the setting was changed again.
+
 ## [v1.5.0] - 2026-11-29
 
 ### Changed (concept graph at runtime)

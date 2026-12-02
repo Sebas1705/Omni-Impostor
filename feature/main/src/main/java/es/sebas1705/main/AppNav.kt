@@ -1,6 +1,5 @@
 package es.sebas1705.main
 
-import android.app.Activity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
@@ -11,7 +10,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.core.os.LocaleListCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -27,7 +25,6 @@ import es.sebas1705.models.DarkThemePreference
 import es.sebas1705.ui.adaptive.LocalForceCompactTables
 import es.sebas1705.ui.sound.LocalSoundPlayer
 import es.sebas1705.ui.theme.AppTheme
-import java.util.Locale
 
 /**
  * Navigation for the app.
@@ -41,12 +38,8 @@ fun AppNav(
     modifier: Modifier = Modifier,
     mainViewModel: MainViewModel = hiltViewModel()
 ) {
-    val context = LocalContext.current
     val backStack = rememberNavBackStack(AppGraph.SplashScreen)
     val mainState by mainViewModel.uiState.collectAsStateWithLifecycle()
-    val lastAppliedLanguageTag = rememberSaveable {
-        mutableStateOf(AppCompatDelegate.getApplicationLocales().toLanguageTags())
-    }
     val currentDestination = backStack.lastOrNull() as? AppGraph
     val showSettingsDialog = rememberSaveable { mutableStateOf(false) }
 
@@ -62,21 +55,15 @@ fun AppNav(
         }
     }
 
+    // The application locales are the only record of what is applied: AppCompat keeps them across
+    // configuration changes and process death, and recreates the activity when they change.
     LaunchedEffect(mainState.appLanguage, mainState.splashFinished) {
         if (!mainState.splashFinished) return@LaunchedEffect
 
-        val desiredTag = mainState.appLanguage.code
-        if (lastAppliedLanguageTag.value.equals(desiredTag, ignoreCase = true)) {
-            return@LaunchedEffect
-        }
-
-        Locale.setDefault(Locale.forLanguageTag(desiredTag))
-        AppCompatDelegate.setApplicationLocales(
-            LocaleListCompat.forLanguageTags(desiredTag)
-        )
-        lastAppliedLanguageTag.value = desiredTag
-        // Force resource refresh for ComponentActivity hosts.
-        (context as? Activity)?.recreate()
+        languageTagToApply(
+            desired = mainState.appLanguage,
+            appliedTags = AppCompatDelegate.getApplicationLocales().toLanguageTags()
+        )?.let { AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(it)) }
     }
 
     val systemInDark = isSystemInDarkTheme()

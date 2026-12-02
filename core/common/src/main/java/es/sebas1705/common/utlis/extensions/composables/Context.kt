@@ -22,9 +22,10 @@ fun Context.printTextInToast(message: String) {
 }
 
 /**
- * Returns a context whose resources use the app language ([Locale.getDefault], which the app sets when the
- * user picks a language) instead of the system language. The application context never follows that choice,
- * so anything that resolves strings outside an Activity (e.g. ViewModels) must go through this.
+ * Returns a context whose resources use the app language ([Locale.getDefault], which follows the language
+ * the user picked in the app) instead of the system language. Below API 33 the application context never
+ * follows that choice, so anything that resolves strings outside an Activity (e.g. ViewModels) must go
+ * through this.
  *
  * @receiver [Context]: usually the application context
  */
