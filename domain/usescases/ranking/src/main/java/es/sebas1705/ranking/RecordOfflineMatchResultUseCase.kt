@@ -9,7 +9,9 @@ class RecordOfflineMatchResultUseCase @Inject constructor(
     suspend operator fun invoke(
         allPlayerNames: Set<String>,
         civilianWinnerNames: Set<String>,
-        impostorWinnerNames: Set<String>
+        impostorWinnerNames: Set<String>,
+        // A Jester voted out wins alone: it extends their streak but counts for neither role column.
+        jesterWinnerNames: Set<String> = emptySet()
     ) {
         val normalizedAllPlayers = allPlayerNames
             .map { it.trim() }
@@ -24,13 +26,21 @@ class RecordOfflineMatchResultUseCase @Inject constructor(
             .filter { it.isNotEmpty() }
             .toSet()
 
+        val normalizedJesterWinners = jesterWinnerNames
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .toSet()
+
         normalizedCivilianWinners
             .forEach { offlineRankingRepository.incrementCivilianWins(it) }
 
         normalizedImpostorWinners
             .forEach { offlineRankingRepository.incrementImpostorWins(it) }
 
-        val winners = normalizedCivilianWinners + normalizedImpostorWinners
+        normalizedJesterWinners
+            .forEach { offlineRankingRepository.incrementOtherWin(it) }
+
+        val winners = normalizedCivilianWinners + normalizedImpostorWinners + normalizedJesterWinners
         (normalizedAllPlayers - winners)
             .forEach { offlineRankingRepository.resetCurrentStreak(it) }
     }

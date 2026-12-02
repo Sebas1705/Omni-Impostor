@@ -29,7 +29,8 @@ interface AppGraph: NavKey{
         val showImpostorsInResult: Boolean,
         val discussionTimerSeconds: Int,
         val impostorsKnowEachOther: Boolean,
-        val showNumOfImpostors: Boolean
+        val showNumOfImpostors: Boolean,
+        val enabledRoles: List<String> = emptyList()
     ) : AppGraph
 
 

@@ -4,6 +4,7 @@ import es.sebas1705.datastore.model.GameData
 import es.sebas1705.models.Categories
 import es.sebas1705.models.GameModel
 import es.sebas1705.models.Modes
+import es.sebas1705.models.PlayerRole
 
 fun GameData.toModel() = GameModel(
     selectedCategories = selectedCategories
@@ -17,6 +18,11 @@ fun GameData.toModel() = GameModel(
     showImpostorsInResult = showImpostorsInResult,
     discussionTimerSeconds = discussionTimerSeconds.coerceAtLeast(0),
     impostorsKnowEachOther = impostorsKnowEachOther,
+    showNumOfImpostors = showNumOfImpostors,
+    enabledRoles = enabledRoles
+        .mapNotNull { name -> runCatching { PlayerRole.valueOf(name) }.getOrNull() }
+        .filter { it in PlayerRole.specials }
+        .toSet(),
 )
 
 fun GameModel.toData() = GameData(
@@ -27,5 +33,7 @@ fun GameModel.toData() = GameData(
     showImpostorsInResult = showImpostorsInResult,
     discussionTimerSeconds = discussionTimerSeconds,
     impostorsKnowEachOther = impostorsKnowEachOther,
+    showNumOfImpostors = showNumOfImpostors,
+    enabledRoles = enabledRoles.map { it.name },
 )
 

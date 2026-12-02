@@ -18,6 +18,9 @@ class OfflineRankingRepository @Inject constructor(
     override suspend fun incrementImpostorWins(playerName: String): Boolean =
         increment(playerName = playerName, civilianDelta = 0, impostorDelta = 1)
 
+    override suspend fun incrementOtherWin(playerName: String): Boolean =
+        increment(playerName = playerName, civilianDelta = 0, impostorDelta = 0)
+
     override suspend fun resetCurrentStreak(playerName: String): Boolean {
         val normalizedName = playerName.trim()
         if (normalizedName.isEmpty()) return false

@@ -32,7 +32,8 @@ class ModeViewModel @Inject constructor(
                 intent.showImpostorsInResult,
                 intent.discussionTimerSeconds,
                 intent.impostorsKnowEachOther,
-                intent.showNumOfImpostors
+                intent.showNumOfImpostors,
+                intent.enabledRoles
             )
         }.onFailure { logW("save failed: ${it.message}") }
     }

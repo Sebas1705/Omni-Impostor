@@ -23,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -39,6 +40,7 @@ import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.EmojiEvents
 import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.RadioButtonUnchecked
+import androidx.compose.material.icons.outlined.TheaterComedy
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.heightIn
@@ -50,12 +52,27 @@ import es.sebas1705.common.FaceState
 import es.sebas1705.common.utlis.UiModePreviews
 import es.sebas1705.core.resources.R
 import es.sebas1705.models.Modes
+import es.sebas1705.models.PlayerRole
 import es.sebas1705.core.resources.Sounds
 import es.sebas1705.ui.sound.LocalSoundPlayer
 import es.sebas1705.ui.theme.AppTheme
 import kotlinx.collections.immutable.persistentListOf
 
 private const val TIMER_STEP_SECONDS = 30
+private const val MIN_IMPOSTORS_FOR_BLANK = 2
+private const val MIN_PLAYERS_FOR_CIVILIAN_ROLES = 5
+
+private fun roleTitle(role: PlayerRole): Int = when (role) {
+    PlayerRole.Blank -> R.string.core_resources_game_mode_role_blank
+    PlayerRole.Jester -> R.string.core_resources_game_mode_role_jester
+    else -> R.string.core_resources_game_mode_role_detective
+}
+
+private fun roleDescription(role: PlayerRole): Int = when (role) {
+    PlayerRole.Blank -> R.string.core_resources_game_mode_role_blank_desc
+    PlayerRole.Jester -> R.string.core_resources_game_mode_role_jester_desc
+    else -> R.string.core_resources_game_mode_role_detective_desc
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -63,7 +80,15 @@ private const val TIMER_STEP_SECONDS = 30
 fun ModeDesign(
     modifier: Modifier = Modifier,
     faceState: FaceState = FaceState(),
-    onSave: (mode: Modes, impostors: Int, showImpostorsInResult: Boolean, discussionTimerSeconds: Int, impostorsKnowEachOther: Boolean, selectedShowNumOfImpostors: Boolean) -> Unit = { _, _, _, _, _, _ -> },
+    onSave: (
+        mode: Modes,
+        impostors: Int,
+        showImpostorsInResult: Boolean,
+        discussionTimerSeconds: Int,
+        impostorsKnowEachOther: Boolean,
+        selectedShowNumOfImpostors: Boolean,
+        enabledRoles: Set<PlayerRole>
+    ) -> Unit = { _, _, _, _, _, _, _ -> },
     onBack: () -> Unit = {}
 ) {
     val selectedModeName = rememberSaveable { mutableStateOf(faceState.mode.name) }
@@ -73,6 +98,14 @@ fun ModeDesign(
         rememberSaveable { mutableIntStateOf(faceState.discussionTimerSeconds.coerceAtLeast(0)) }
     val selectedImpostorsKnowEachOther = rememberSaveable { mutableStateOf(faceState.impostorsKnowEachOther) }
     val selectedShowNumOfImpostors = rememberSaveable { mutableStateOf(faceState.showNumOfImpostors) }
+    // One switch per special role. A role the group cannot use right now is shown off and disabled, and is not saved.
+    val roleSwitches = PlayerRole.specials.associateWith { role ->
+        rememberSaveable(role.name) { mutableStateOf(role in faceState.enabledRoles) }
+    }
+    fun isRoleAvailable(role: PlayerRole): Boolean = when (role) {
+        PlayerRole.Blank -> selectedImpostors.intValue >= MIN_IMPOSTORS_FOR_BLANK
+        else -> faceState.users.size >= MIN_PLAYERS_FOR_CIVILIAN_ROLES
+    }
     // Sync once from faceState in case the ViewModel loaded async after first composition.
     // rememberSaveable preserves user edits across rotation, so we only sync on first open.
     val syncedWithFaceState = rememberSaveable { mutableStateOf(false) }
@@ -85,6 +118,7 @@ fun ModeDesign(
             selectedTimerSeconds.intValue = faceState.discussionTimerSeconds.coerceAtLeast(0)
             selectedImpostorsKnowEachOther.value = faceState.impostorsKnowEachOther
             selectedShowNumOfImpostors.value = faceState.showNumOfImpostors
+            roleSwitches.forEach { (role, state) -> state.value = role in faceState.enabledRoles }
         }
     }
     val sound = LocalSoundPlayer.current
@@ -120,7 +154,8 @@ fun ModeDesign(
                         selectedShowImpostorsInResult.value,
                         selectedTimerSeconds.intValue,
                         selectedImpostorsKnowEachOther.value,
-                        selectedShowNumOfImpostors.value
+                        selectedShowNumOfImpostors.value,
+                        PlayerRole.specials.filter { roleSwitches.getValue(it).value && isRoleAvailable(it) }.toSet()
                     )
                 }
             )
@@ -235,6 +270,17 @@ fun ModeDesign(
                 }
             }
 
+            item(contentType = "roles") {
+                SpecialRolesCard(
+                    roleSwitches = roleSwitches,
+                    isAvailable = ::isRoleAvailable,
+                    onToggle = { role, enabled ->
+                        sound(Sounds.CLK_CASUAL)
+                        roleSwitches.getValue(role).value = enabled
+                    }
+                )
+            }
+
             item(contentType = "post_game") {
                 AppCard(
                     modifier = Modifier.fillMaxWidth(),
@@ -264,6 +310,44 @@ fun ModeDesign(
         }
     }
 }
+
+/** One switch per special role; a role the group cannot use right now is shown off, disabled and explained. */
+@Composable
+private fun SpecialRolesCard(
+    roleSwitches: Map<PlayerRole, State<Boolean>>,
+    isAvailable: (PlayerRole) -> Boolean,
+    onToggle: (PlayerRole, Boolean) -> Unit,
+) {
+    AppCard(
+        modifier = Modifier.fillMaxWidth(),
+        title = stringResource(R.string.core_resources_game_mode_roles),
+        icon = Icons.Outlined.TheaterComedy
+    ) {
+        Text(
+            text = stringResource(R.string.core_resources_game_mode_roles_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        PlayerRole.specials.forEach { role ->
+            val available = isAvailable(role)
+            ModeSwitchRow(
+                title = stringResource(roleTitle(role)),
+                description = stringResource(roleDescription(role)),
+                checked = roleSwitches.getValue(role).value && available,
+                enabled = available,
+                disabledReason = if (available) null else stringResource(roleUnavailableReason(role)),
+                onCheckedChange = { onToggle(role, it) }
+            )
+        }
+    }
+}
+
+private fun roleUnavailableReason(role: PlayerRole): Int =
+    if (role == PlayerRole.Blank) {
+        R.string.core_resources_game_mode_role_needs_impostors
+    } else {
+        R.string.core_resources_game_mode_role_needs_players
+    }
 
 /** Minus / value / plus control; the buttons keep the default 48 dp touch target. */
 @Composable
@@ -303,12 +387,14 @@ private fun ModeSwitchRow(
     description: String,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
+    enabled: Boolean = true,
+    disabledReason: String? = null,
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
-            .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange),
+            .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange),
         horizontalArrangement = Arrangement.spacedBy(AppDimens.spacing.md),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -316,14 +402,25 @@ private fun ModeSwitchRow(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(AppDimens.spacing.xs)
         ) {
-            Text(text = title, style = MaterialTheme.typography.bodyLarge)
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+                color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+            )
             Text(
                 text = description,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+            if (disabledReason != null) {
+                Text(
+                    text = disabledReason,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
+                )
+            }
         }
-        Switch(checked = checked, onCheckedChange = null)
+        Switch(checked = checked, onCheckedChange = null, enabled = enabled)
     }
 }
 

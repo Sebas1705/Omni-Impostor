@@ -20,6 +20,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import es.sebas1705.core.resources.R
 import es.sebas1705.offlinegame.models.OfflineGameResult
+import es.sebas1705.models.PlayerRole
 import es.sebas1705.offlinegame.models.OfflineWinner
 import es.sebas1705.offlinegame.models.screenLogI
 import es.sebas1705.offlinegame.ui.components.EmptyResultCard
@@ -41,7 +42,7 @@ internal fun OfflineGameResultScreen(
     result: OfflineGameResult?,
     showImpostorsInResult: Boolean,
     players: List<String>,
-    impostorIndexes: Set<Int>,
+    roles: Map<Int, PlayerRole>,
     onBack: () -> Unit,
     onRateClues: () -> Unit,
     modifier: Modifier = Modifier
@@ -66,6 +67,7 @@ internal fun OfflineGameResultScreen(
     val winnerTitle = when (result.winner) {
         OfflineWinner.Civilians -> stringResource(R.string.core_resources_result_civilians_win)
         OfflineWinner.Impostors -> stringResource(R.string.core_resources_result_impostors_win)
+        OfflineWinner.Jester -> stringResource(R.string.core_resources_result_jester_wins)
         OfflineWinner.Tie -> stringResource(R.string.core_resources_result_tie)
     }
 
@@ -127,7 +129,7 @@ internal fun OfflineGameResultScreen(
                         item(contentType = "roles") {
                             ResultPlayerRolesCard(
                                 players = players,
-                                impostorIndexes = impostorIndexes,
+                                roles = roles,
                                 showImpostorsInResult = showImpostorsInResult
                             )
                         }
@@ -175,7 +177,7 @@ internal fun OfflineGameResultScreen(
                     item(contentType = "roles") {
                         ResultPlayerRolesCard(
                             players = players,
-                            impostorIndexes = impostorIndexes,
+                            roles = roles,
                             showImpostorsInResult = showImpostorsInResult
                         )
                     }

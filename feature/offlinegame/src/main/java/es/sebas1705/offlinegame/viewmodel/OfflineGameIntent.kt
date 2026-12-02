@@ -3,6 +3,7 @@ package es.sebas1705.offlinegame.viewmodel
 import es.sebas1705.common.mvi.MVIBaseIntent
 import es.sebas1705.models.Categories
 import es.sebas1705.models.Modes
+import es.sebas1705.models.PlayerRole
 
 sealed interface OfflineGameIntent : MVIBaseIntent {
     data class Initialize(
@@ -13,6 +14,7 @@ sealed interface OfflineGameIntent : MVIBaseIntent {
         val discussionTimerSeconds: Int,
         val impostorsKnowEachOther: Boolean,
         val showNumOfImpostors: Boolean,
+        val enabledRoles: Set<PlayerRole> = emptySet(),
     ) : OfflineGameIntent
 
     data object MarkRevealDone : OfflineGameIntent

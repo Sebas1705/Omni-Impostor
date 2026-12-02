@@ -148,6 +148,8 @@ Replication notes:
 2. Resolve one random word from selected categories before reveal phase starts.
 3. Keep per-player reveal state isolated from discussion/voting state.
 4. End round when all impostors are voted out, impostors force win, tie condition is met, or impostors guess the word.
+5. Optional special roles (`PlayerRole.specials`: Blank, Jester, Detective) are chosen in the Mode setup, persisted in `GamePreferences.proto` (`enabled_roles`) and dealt by `RoleAssignment.assign`; Blank needs 2+ impostors, Jester and Detective need 5+ players, and at least two plain civilians always remain.
+6. Voting out the Jester ends the round at once (`OfflineWinner.Jester`); only the Jester scores, and only their streak grows.
 
 ## Flow 10: Offline Ranking Collection
 

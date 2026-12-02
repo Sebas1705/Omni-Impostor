@@ -25,8 +25,8 @@ class GameSettingsRepository @Inject constructor(
         gamePreferencesDataSource.savePlayers(players)
     }
 
-    override suspend fun updateMode(mode: String, impostors: Int, showImpostorsInResult: Boolean, discussionTimerSeconds: Int, impostorsKnowEachOther: Boolean, showNumOfImpostors: Boolean) {
-        gamePreferencesDataSource.saveMode(mode, impostors, showImpostorsInResult, discussionTimerSeconds, impostorsKnowEachOther, showNumOfImpostors)
+    override suspend fun updateMode(mode: String, impostors: Int, showImpostorsInResult: Boolean, discussionTimerSeconds: Int, impostorsKnowEachOther: Boolean, showNumOfImpostors: Boolean, enabledRoles: List<String>) {
+        gamePreferencesDataSource.saveMode(mode, impostors, showImpostorsInResult, discussionTimerSeconds, impostorsKnowEachOther, showNumOfImpostors, enabledRoles)
     }
 }
 

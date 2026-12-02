@@ -9,5 +9,6 @@ data class GameData(
     val discussionTimerSeconds: Int = 180,
     val impostorsKnowEachOther: Boolean = false,
     val showNumOfImpostors: Boolean = false,
+    val enabledRoles: List<String> = emptyList(),
 )
 

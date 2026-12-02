@@ -19,6 +19,7 @@ import es.sebas1705.game.words.SearchWordsUseCase
 import es.sebas1705.game.words.SubmitClueRatingsUseCase
 import es.sebas1705.models.ClueRating
 import es.sebas1705.models.Modes
+import es.sebas1705.models.PlayerRole
 import es.sebas1705.offlinegame.models.OfflineGameResult
 import es.sebas1705.offlinegame.models.OfflineGameStep
 import es.sebas1705.offlinegame.models.OfflineWinner
@@ -155,13 +156,16 @@ class OfflineGameViewModel internal constructor(
                 "impostorCount=$impostorCount"
         )
 
-        val roles = RoleAssignment.assign(players.size, impostorCount)
+        val roles = RoleAssignment.assign(players.size, impostorCount, intent.enabledRoles)
+        val detectivePair = RoleAssignment.detectivePair(roles)
         val impostorIndexes = roles.filterValues { it.isImpostorTeam }.keys
+        // Only plain impostors read a clue; the Blank impostor gets none, so it must not take one from the draw.
+        val clueIndexes = roles.filterValues { it == PlayerRole.Impostor }.keys
         val startingPlayerIndex = players.indices.random()
 
         logD(
             "initialize setup ready players=${players.size} alive=${players.size} " +
-                "impostorIndexes=$impostorIndexes impostorNames=${impostorIndexes.map { players[it] }} " +
+                "roles=${roles.values.groupingBy { it }.eachCount()} impostorIndexes=$impostorIndexes impostorNames=${impostorIndexes.map { players[it] }} " +
                 "startingPlayerIndex=$startingPlayerIndex startingPlayer=${players[startingPlayerIndex]}"
         )
 
@@ -173,10 +177,11 @@ class OfflineGameViewModel internal constructor(
                 players = players,
                 alivePlayerIndexes = players.indices.toSet(),
                 roles = roles,
+                detectivePair = detectivePair,
                 currentRevealIndex = 0,
                 revealedCurrentCard = false,
                 currentSpeakerIndex = startingPlayerIndex,
-                wordEntry = selectedWord.copy(clue = ClueArrangement.arrange(selectedWord.clue, impostorIndexes)),
+                wordEntry = selectedWord.copy(clue = ClueArrangement.arrange(selectedWord.clue, clueIndexes)),
                 correctVotes = 0,
                 incorrectVotes = 0,
                 guessFeedback = null,
@@ -262,9 +267,11 @@ class OfflineGameViewModel internal constructor(
     ) = execute {
         var sfx: Sounds? = null
         var finished: OfflineGameState? = null
+        var votedOutIndex: Int? = null
         _uiState.update { state ->
             sfx = null
             finished = null
+            votedOutIndex = null
             logD(
                 "votePlayer attempt index=$playerIndex " +
                     "name=${state.players.getOrNull(playerIndex)} step=${state.step} alive=${state.alivePlayerIndexes.size}"
@@ -276,11 +283,11 @@ class OfflineGameViewModel internal constructor(
                 return@update state
             }
 
-            val isImpostor = playerIndex in state.impostorPlayerIndexes
+            val isImpostor = state.roleOf(playerIndex).isImpostorTeam
             val newAlive = state.alivePlayerIndexes - playerIndex
             val correctVotes = if (isImpostor) state.correctVotes + 1 else state.correctVotes
             val incorrectVotes = if (isImpostor) state.incorrectVotes else state.incorrectVotes + 1
-            val result = buildResultIfFinished(state, newAlive, correctVotes, incorrectVotes)
+            val result = buildResultIfFinished(state, newAlive, correctVotes, incorrectVotes, playerIndex)
             val playerName = state.players.getOrElse(playerIndex) { "?" }
             logD(
                 "votePlayer processed name=$playerName role=${if (isImpostor) "impostor" else "civilian"} " +
@@ -298,7 +305,8 @@ class OfflineGameViewModel internal constructor(
             } else {
                 logI("votePlayer finished result=${describeResult(result)}")
                 sfx = when (result.winner) {
-                    OfflineWinner.Civilians -> Sounds.SND_WIN
+                    OfflineWinner.Civilians,
+                    OfflineWinner.Jester -> Sounds.SND_WIN
                     OfflineWinner.Impostors -> Sounds.SND_LOSE
                     OfflineWinner.Tie -> Sounds.SND_BOWING
                 }
@@ -309,7 +317,10 @@ class OfflineGameViewModel internal constructor(
                     step = OfflineGameStep.Result,
                     result = result,
                     guessFeedback = null
-                ).also { finished = it }
+                ).also {
+                    finished = it
+                    votedOutIndex = playerIndex
+                }
             }
         }
         sfx?.let { sound ->
@@ -317,11 +328,7 @@ class OfflineGameViewModel internal constructor(
                 .onFailure { logW("sfx $sound failed: ${it.message}") }
         }
         finished?.let { done ->
-            recordRankingForWinner(
-                players = done.players,
-                impostorIndexes = done.impostorPlayerIndexes,
-                winner = requireNotNull(done.result).winner
-            )
+            recordRankingForWinner(done, requireNotNull(done.result).winner, votedOutIndex)
         }
     }
 
@@ -370,11 +377,7 @@ class OfflineGameViewModel internal constructor(
         impostorsWon?.let { done ->
             runCatching { soundPoolManager.play(Sounds.SND_LOSE) }
                 .onFailure { logW("sfx guess-win failed: ${it.message}") }
-            recordRankingForWinner(
-                players = done.players,
-                impostorIndexes = done.impostorPlayerIndexes,
-                winner = OfflineWinner.Impostors
-            )
+            recordRankingForWinner(done, OfflineWinner.Impostors, votedOutIndex = null)
         }
     }
 
@@ -383,7 +386,9 @@ class OfflineGameViewModel internal constructor(
             logW("goToRating ignored reason=invalid_step currentStep=${state.step}")
             return@updateUi state
         }
-        val impostorClues = state.impostorPlayerIndexes.mapNotNull { playerIdx ->
+        // Only plain impostors read a clue, so only theirs can be rated.
+        val clueReaders = state.roles.filterValues { it == PlayerRole.Impostor }.keys
+        val impostorClues = clueReaders.mapNotNull { playerIdx ->
             val clue = state.wordEntry?.clue
                 ?.getOrNull(playerIdx % (state.wordEntry.clue.size.coerceAtLeast(1)))
             clue
@@ -434,7 +439,8 @@ class OfflineGameViewModel internal constructor(
         state: OfflineGameState,
         aliveIndexes: Set<Int>,
         correctVotes: Int,
-        incorrectVotes: Int
+        incorrectVotes: Int,
+        votedOutIndex: Int
     ): OfflineGameResult? {
         val aliveImpostors = aliveIndexes.intersect(state.impostorPlayerIndexes)
         val aliveCivilians = aliveIndexes - state.impostorPlayerIndexes
@@ -446,6 +452,13 @@ class OfflineGameViewModel internal constructor(
         )
 
         val winnerAndReason = when {
+            state.roleOf(votedOutIndex) == PlayerRole.Jester -> {
+                OfflineWinner.Jester to context.getString(
+                    R.string.core_resources_game_reason_jester_voted,
+                    state.players.getOrElse(votedOutIndex) { "?" }
+                )
+            }
+
             aliveImpostors.isEmpty() -> {
                 OfflineWinner.Civilians to context.getString(
                     R.string.core_resources_game_reason_all_impostors_voted
@@ -516,27 +529,32 @@ class OfflineGameViewModel internal constructor(
         return normalized.replace("\\p{InCombiningDiacriticalMarks}+".toRegex(), "").lowercase()
     }
 
+    // The Jester only scores when they themselves were voted out; on every other result they count as a loser.
     private fun recordRankingForWinner(
-        players: List<String>,
-        impostorIndexes: Set<Int>,
-        winner: OfflineWinner
+        state: OfflineGameState,
+        winner: OfflineWinner,
+        votedOutIndex: Int?
     ) {
-        val impostorNames = impostorIndexes.map { players[it] }.toSet()
-        val civilianNames = players.filterIndexed { index, _ -> index !in impostorIndexes }.toSet()
-
+        val players = state.players
+        val namesOf = { predicate: (PlayerRole) -> Boolean ->
+            players.filterIndexed { index, _ -> predicate(state.roleOf(index)) }.toSet()
+        }
         val civilianWinnerNames = when (winner) {
-            OfflineWinner.Civilians -> civilianNames
-            OfflineWinner.Impostors,
-            OfflineWinner.Tie -> emptySet()
+            OfflineWinner.Civilians -> namesOf { it.isCivilianSide && it != PlayerRole.Jester }
+            else -> emptySet()
         }
         val impostorWinnerNames = when (winner) {
-            OfflineWinner.Impostors -> impostorNames
-            OfflineWinner.Civilians,
-            OfflineWinner.Tie -> emptySet()
+            OfflineWinner.Impostors -> namesOf { it.isImpostorTeam }
+            else -> emptySet()
+        }
+        val jesterWinnerNames = when (winner) {
+            OfflineWinner.Jester -> setOfNotNull(votedOutIndex?.let { players.getOrNull(it) })
+            else -> emptySet()
         }
         logI(
             "recordRankingForWinner winner=$winner players=${players.size} " +
-                "civilianWinners=${civilianWinnerNames.preview()} impostorWinners=${impostorWinnerNames.preview()}"
+                "civilianWinners=${civilianWinnerNames.preview()} impostorWinners=${impostorWinnerNames.preview()} " +
+                "jesterWinners=${jesterWinnerNames.preview()}"
         )
 
         execute(ioDispatcher) {
@@ -544,7 +562,8 @@ class OfflineGameViewModel internal constructor(
                 recordOfflineMatchResultUseCase(
                     allPlayerNames = players.toSet(),
                     civilianWinnerNames = civilianWinnerNames,
-                    impostorWinnerNames = impostorWinnerNames
+                    impostorWinnerNames = impostorWinnerNames,
+                    jesterWinnerNames = jesterWinnerNames
                 )
                 logD("recordRankingForWinner persisted allPlayers=${players.size}")
             }.onFailure { throwable ->

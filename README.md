@@ -20,6 +20,7 @@ Built on **multi-module Clean Architecture** with Firebase, Hilt, and Material D
 | | |
 |---|---|
 | Offline party game | Pass-the-phone play with a local word bank (ES/EN) |
+| Special roles (optional) | Blank impostor, Jester and Detective, each switched on in the game setup (off by default) |
 | Animated reveal card | 3D flip reveals each player's secret word privately |
 | Word categories | 44 categories in a local word bank (ES/EN), stored on the device |
 | Ranking system | Local leaderboard with win counts and streaks, stored on the device |

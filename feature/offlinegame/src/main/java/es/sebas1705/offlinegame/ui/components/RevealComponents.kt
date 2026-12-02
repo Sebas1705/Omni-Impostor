@@ -1,7 +1,10 @@
-@file:Suppress("LongMethod")
+@file:Suppress("LongMethod", "TooManyFunctions")
 
 package es.sebas1705.offlinegame.ui.components
 
+import androidx.annotation.StringRes
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.Color
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateDpAsState
@@ -30,9 +33,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.EmojiEmotions
 import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.People
 import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.TheaterComedy
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -149,6 +154,7 @@ internal fun RevealHeader(playerIndex: Int, playersSize: Int, currentPlayerName:
 }
 
 @Composable
+@Suppress("LongParameterList")
 internal fun RevealCard(
     uiState: OfflineGameState,
     role: PlayerRole,
@@ -166,6 +172,7 @@ internal fun RevealCard(
         targetValue = when {
             !uiState.revealedCurrentCard -> MaterialTheme.colorScheme.primaryContainer
             role.isImpostorTeam -> MaterialTheme.colorScheme.errorContainer
+            role == PlayerRole.Jester || role == PlayerRole.Detective -> MaterialTheme.colorScheme.tertiaryContainer
             else -> MaterialTheme.colorScheme.secondaryContainer
         },
         animationSpec = if (uiState.revealedCurrentCard) tween(durationMillis = 400) else snap(),
@@ -231,96 +238,146 @@ private fun RevealCardContent(
     word: String,
     rotationY: Float
 ) {
-    val spacing = AppDimens.spacing
-    val isImpostor = role.isImpostorTeam
-    val otherImpostorNames = if (isImpostor && uiState.impostorsKnowEachOther) {
-        (uiState.impostorPlayerIndexes - uiState.currentRevealIndex)
-            .mapNotNull { uiState.players.getOrNull(it) }
-    } else emptyList()
-    val onFace = if (isImpostor) MaterialTheme.colorScheme.onErrorContainer
-    else MaterialTheme.colorScheme.onSecondaryContainer
-
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .graphicsLayer {
                 if (rotationY > 90f) this.rotationY = 180f
             }
-            .padding(spacing.xl),
+            .padding(AppDimens.spacing.xl),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        if (!uiState.revealedCurrentCard) {
-            val bob by rememberInfiniteTransition(label = "reveal_arrow").animateFloat(
-                initialValue = 0f,
-                targetValue = -ARROW_BOB_DP,
-                animationSpec = infiniteRepeatable(tween(ARROW_BOB_MS), RepeatMode.Reverse),
-                label = "reveal_arrow_bob"
-            )
-            Icon(
-                imageVector = Icons.Outlined.KeyboardArrowUp,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                modifier = Modifier
-                    .size(48.dp)
-                    .offset(y = bob.dp)
-            )
-            Text(
-                text = uiState.currentPlayerName,
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                textAlign = TextAlign.Center
-            )
-            Spacer(Modifier.height(spacing.md))
-            Text(
-                text = stringResource(R.string.core_resources_swipe_up_reveal),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                textAlign = TextAlign.Center
-            )
+        if (uiState.revealedCurrentCard) {
+            RevealedRoleFace(uiState = uiState, role = role, clue = clue, word = word)
         } else {
-            Icon(
-                imageVector = if (isImpostor) Icons.Outlined.TheaterComedy else Icons.Outlined.Person,
-                contentDescription = null,
-                modifier = Modifier.size(56.dp),
-                tint = onFace
-            )
-            Spacer(Modifier.height(spacing.sm))
-            Text(
-                text = if (isImpostor) {
-                    stringResource(R.string.core_resources_role_impostor)
-                } else {
-                    stringResource(R.string.core_resources_role_civilian)
-                },
-                style = MaterialTheme.typography.headlineSmall,
-                color = onFace,
-                textAlign = TextAlign.Center
-            )
-            Spacer(Modifier.height(spacing.md))
-            Text(
-                text = if (isImpostor) {
-                    stringResource(R.string.core_resources_clue_prefix, clue)
-                } else {
-                    stringResource(R.string.core_resources_word_prefix, word)
-                },
-                style = MaterialTheme.typography.titleLarge,
-                color = onFace,
-                textAlign = TextAlign.Center
-            )
-            if (otherImpostorNames.isNotEmpty()) {
-                Spacer(Modifier.height(spacing.md))
-                Text(
-                    text = stringResource(
-                        R.string.core_resources_impostor_teammates,
-                        otherImpostorNames.joinToString(", ")
-                    ),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onErrorContainer,
-                    textAlign = TextAlign.Center
-                )
-            }
+            HiddenCardFace(playerName = uiState.currentPlayerName)
         }
     }
+}
+
+/** Front of the card: the player's name and the swipe hint. */
+@Composable
+private fun HiddenCardFace(playerName: String) {
+    val bob by rememberInfiniteTransition(label = "reveal_arrow").animateFloat(
+        initialValue = 0f,
+        targetValue = -ARROW_BOB_DP,
+        animationSpec = infiniteRepeatable(tween(ARROW_BOB_MS), RepeatMode.Reverse),
+        label = "reveal_arrow_bob"
+    )
+    Icon(
+        imageVector = Icons.Outlined.KeyboardArrowUp,
+        contentDescription = null,
+        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+        modifier = Modifier
+            .size(48.dp)
+            .offset(y = bob.dp)
+    )
+    Text(
+        text = playerName,
+        style = MaterialTheme.typography.headlineMedium,
+        color = MaterialTheme.colorScheme.onPrimaryContainer,
+        textAlign = TextAlign.Center
+    )
+    Spacer(Modifier.height(AppDimens.spacing.md))
+    Text(
+        text = stringResource(R.string.core_resources_swipe_up_reveal),
+        style = MaterialTheme.typography.bodyLarge,
+        color = MaterialTheme.colorScheme.onPrimaryContainer,
+        textAlign = TextAlign.Center
+    )
+}
+
+/** Back of the card: what the player is and what they are allowed to know. */
+@Composable
+private fun RevealedRoleFace(
+    uiState: OfflineGameState,
+    role: PlayerRole,
+    clue: String,
+    word: String
+) {
+    val spacing = AppDimens.spacing
+    val onFace = role.onFaceColor()
+    Icon(
+        imageVector = role.icon(),
+        contentDescription = null,
+        modifier = Modifier.size(56.dp),
+        tint = onFace
+    )
+    Spacer(Modifier.height(spacing.sm))
+    Text(
+        text = stringResource(role.titleRes()),
+        style = MaterialTheme.typography.headlineSmall,
+        color = onFace,
+        textAlign = TextAlign.Center
+    )
+    Spacer(Modifier.height(spacing.md))
+    Text(
+        text = when {
+            role == PlayerRole.Blank -> stringResource(R.string.core_resources_role_blank_hint)
+            role == PlayerRole.Impostor -> stringResource(R.string.core_resources_clue_prefix, clue)
+            else -> stringResource(R.string.core_resources_word_prefix, word)
+        },
+        style = MaterialTheme.typography.titleLarge,
+        color = onFace,
+        textAlign = TextAlign.Center
+    )
+    RoleExtraLine(uiState = uiState, role = role, color = onFace)
+}
+
+/** The role-specific note under the word: the Jester's goal, the Detective's pair or the impostors' teammates. */
+@Composable
+private fun RoleExtraLine(uiState: OfflineGameState, role: PlayerRole, color: Color) {
+    val text = when {
+        role == PlayerRole.Jester -> stringResource(R.string.core_resources_role_jester_hint)
+        role == PlayerRole.Detective -> uiState.detectiveNames()?.let { (a, b) ->
+            stringResource(R.string.core_resources_role_detective_hint, a, b)
+        }
+        role.isImpostorTeam && uiState.impostorsKnowEachOther -> {
+            val others = (uiState.impostorPlayerIndexes - uiState.currentRevealIndex)
+                .mapNotNull { uiState.players.getOrNull(it) }
+            if (others.isEmpty()) null
+            else stringResource(R.string.core_resources_impostor_teammates, others.joinToString(", "))
+        }
+        else -> null
+    } ?: return
+    Spacer(Modifier.height(AppDimens.spacing.md))
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodyMedium,
+        color = color,
+        textAlign = TextAlign.Center
+    )
+}
+
+private fun OfflineGameState.detectiveNames(): Pair<String, String>? {
+    val (first, second) = detectivePair ?: return null
+    val a = players.getOrNull(first)
+    val b = players.getOrNull(second)
+    return if (a != null && b != null) a to b else null
+}
+
+private fun PlayerRole.icon(): ImageVector = when (this) {
+    PlayerRole.Impostor, PlayerRole.Blank -> Icons.Outlined.TheaterComedy
+    PlayerRole.Jester -> Icons.Outlined.EmojiEmotions
+    PlayerRole.Detective -> Icons.Outlined.Search
+    PlayerRole.Civilian -> Icons.Outlined.Person
+}
+
+@StringRes
+private fun PlayerRole.titleRes(): Int = when (this) {
+    PlayerRole.Impostor -> R.string.core_resources_role_impostor
+    PlayerRole.Blank -> R.string.core_resources_role_blank
+    PlayerRole.Jester -> R.string.core_resources_role_jester
+    PlayerRole.Detective -> R.string.core_resources_role_detective
+    PlayerRole.Civilian -> R.string.core_resources_role_civilian
+}
+
+@Composable
+private fun PlayerRole.onFaceColor(): Color = when (this) {
+    PlayerRole.Impostor, PlayerRole.Blank -> MaterialTheme.colorScheme.onErrorContainer
+    PlayerRole.Jester, PlayerRole.Detective -> MaterialTheme.colorScheme.onTertiaryContainer
+    PlayerRole.Civilian -> MaterialTheme.colorScheme.onSecondaryContainer
 }
 
 @Composable
