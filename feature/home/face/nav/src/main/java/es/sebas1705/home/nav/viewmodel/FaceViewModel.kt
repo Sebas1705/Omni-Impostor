@@ -49,6 +49,7 @@ class FaceViewModel @Inject constructor(
                         impostorsKnowEachOther = game.impostorsKnowEachOther,
                         showNumOfImpostors = game.showNumOfImpostors,
                         enabledRoles = game.enabledRoles,
+                        difficulty = game.difficulty,
                         errorMessage = null,
                     )
                 }

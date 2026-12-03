@@ -51,8 +51,10 @@ import es.sebas1705.ui.theme.AppDimens
 import es.sebas1705.common.FaceState
 import es.sebas1705.common.utlis.UiModePreviews
 import es.sebas1705.core.resources.R
+import es.sebas1705.models.DifficultyPool
 import es.sebas1705.models.Modes
 import es.sebas1705.models.PlayerRole
+import es.sebas1705.models.WordDifficulty
 import es.sebas1705.core.resources.Sounds
 import es.sebas1705.ui.sound.LocalSoundPlayer
 import es.sebas1705.ui.theme.AppTheme
@@ -80,6 +82,8 @@ private fun roleDescription(role: PlayerRole): Int = when (role) {
 fun ModeDesign(
     modifier: Modifier = Modifier,
     faceState: FaceState = FaceState(),
+    /** Words per difficulty of the selected categories; the difficulty card only shows when they are rated. */
+    wordPool: DifficultyPool? = null,
     onSave: (
         mode: Modes,
         impostors: Int,
@@ -87,8 +91,9 @@ fun ModeDesign(
         discussionTimerSeconds: Int,
         impostorsKnowEachOther: Boolean,
         selectedShowNumOfImpostors: Boolean,
-        enabledRoles: Set<PlayerRole>
-    ) -> Unit = { _, _, _, _, _, _, _ -> },
+        enabledRoles: Set<PlayerRole>,
+        difficulty: WordDifficulty
+    ) -> Unit = { _, _, _, _, _, _, _, _ -> },
     onBack: () -> Unit = {}
 ) {
     val selectedModeName = rememberSaveable { mutableStateOf(faceState.mode.name) }
@@ -106,6 +111,8 @@ fun ModeDesign(
         PlayerRole.Blank -> selectedImpostors.intValue >= MIN_IMPOSTORS_FOR_BLANK
         else -> faceState.users.size >= MIN_PLAYERS_FOR_CIVILIAN_ROLES
     }
+    // While the difficulty card is hidden this holds the stored choice, which is saved back untouched.
+    val selectedDifficultyName = rememberSaveable { mutableStateOf(faceState.difficulty.name) }
     // Sync once from faceState in case the ViewModel loaded async after first composition.
     // rememberSaveable preserves user edits across rotation, so we only sync on first open.
     val syncedWithFaceState = rememberSaveable { mutableStateOf(false) }
@@ -119,6 +126,7 @@ fun ModeDesign(
             selectedImpostorsKnowEachOther.value = faceState.impostorsKnowEachOther
             selectedShowNumOfImpostors.value = faceState.showNumOfImpostors
             roleSwitches.forEach { (role, state) -> state.value = role in faceState.enabledRoles }
+            selectedDifficultyName.value = faceState.difficulty.name
         }
     }
     val sound = LocalSoundPlayer.current
@@ -155,7 +163,8 @@ fun ModeDesign(
                         selectedTimerSeconds.intValue,
                         selectedImpostorsKnowEachOther.value,
                         selectedShowNumOfImpostors.value,
-                        PlayerRole.specials.filter { roleSwitches.getValue(it).value && isRoleAvailable(it) }.toSet()
+                        PlayerRole.specials.filter { roleSwitches.getValue(it).value && isRoleAvailable(it) }.toSet(),
+                        difficultyOf(selectedDifficultyName.value)
                     )
                 }
             )
@@ -265,6 +274,19 @@ fun ModeDesign(
                         onIncrease = {
                             sound(Sounds.CLK_CLOCK)
                             selectedTimerSeconds.intValue += TIMER_STEP_SECONDS
+                        }
+                    )
+                }
+            }
+
+            if (wordPool?.isRated == true) {
+                item(contentType = "difficulty") {
+                    DifficultyCard(
+                        selected = difficultyOf(selectedDifficultyName.value),
+                        pool = wordPool,
+                        onSelect = {
+                            sound(Sounds.CLK_CASUAL)
+                            selectedDifficultyName.value = it.name
                         }
                     )
                 }
@@ -428,6 +450,9 @@ private fun ModeSwitchRow(
 @Composable
 private fun Preview() {
     AppTheme {
-        ModeDesign(faceState = FaceState(users = persistentListOf("Ana", "Bob", "Cris", "Dani")))
+        ModeDesign(
+            faceState = FaceState(users = persistentListOf("Ana", "Bob", "Cris", "Dani")),
+            wordPool = DifficultyPool(total = 120, byLevel = mapOf(1 to 60, 2 to 40, 3 to 20))
+        )
     }
 }

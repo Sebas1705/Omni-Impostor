@@ -382,6 +382,14 @@
     <string name="core_resources_game_mode_role_detective_desc">Is told two players: one of them is an impostor.</string>
     <string name="core_resources_game_mode_role_needs_impostors">Needs 2 or more impostors.</string>
     <string name="core_resources_game_mode_role_needs_players">Needs 5 or more players.</string>
+    <string name="core_resources_game_mode_difficulty">Word difficulty</string>
+    <string name="core_resources_game_mode_difficulty_hint">Easy: everyday words. Normal: everyday and less common ones. Hard: less common and niche ones. Any: every word.</string>
+    <string name="core_resources_game_mode_difficulty_any">Any</string>
+    <string name="core_resources_game_mode_difficulty_easy">Easy</string>
+    <string name="core_resources_game_mode_difficulty_normal">Normal</string>
+    <string name="core_resources_game_mode_difficulty_hard">Hard</string>
+    <string name="core_resources_game_mode_difficulty_words">Words available in your categories: %1$d</string>
+    <string name="core_resources_game_mode_difficulty_too_few">Fewer than %1$d words: the round will use any difficulty.</string>
     <string name="core_resources_role_blank">You are a Blank Impostor</string>
     <string name="core_resources_role_jester">You are the Jester</string>
     <string name="core_resources_role_detective">You are the Detective</string>

@@ -121,8 +121,9 @@ fun HomeDesign(
         discussionTimerSeconds: Int,
         impostorsKnowEachOther: Boolean,
         showNumOfImpostors: Boolean,
-        enabledRoles: List<String>
-    ) -> Unit = { _, _, _, _, _, _, _, _, _ -> },
+        enabledRoles: List<String>,
+        difficulty: String
+    ) -> Unit = { _, _, _, _, _, _, _, _, _, _ -> },
     faceViewModel: FaceViewModel = hiltViewModel()
 ) {
     val faceState by faceViewModel.uiState.collectAsStateWithLifecycle()
@@ -287,7 +288,8 @@ fun HomeDesign(
                                 faceState.discussionTimerSeconds,
                                 faceState.impostorsKnowEachOther,
                                 faceState.showNumOfImpostors,
-                                faceState.enabledRoles.map { it.name }
+                                faceState.enabledRoles.map { it.name },
+                                faceState.difficulty.name
                             )
                         },
                         onOpenSettings = onOpenSettings

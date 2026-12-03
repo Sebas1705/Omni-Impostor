@@ -11,5 +11,7 @@ data class GameModel(
     val showNumOfImpostors: Boolean = false,
     /** Special roles switched on for the next game (a subset of [PlayerRole.specials]). */
     val enabledRoles: Set<PlayerRole> = emptySet(),
+    /** Chosen word difficulty. It has no effect while the words are not rated, see [DifficultyPool]. */
+    val difficulty: WordDifficulty = WordDifficulty.Any,
 )
 

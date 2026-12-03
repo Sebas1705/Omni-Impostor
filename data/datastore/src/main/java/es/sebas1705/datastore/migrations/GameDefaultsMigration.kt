@@ -23,6 +23,9 @@ object GameDefaultsMigration : DataMigration<GamePreferences> {
     const val DEFAULT_SHOW_IMPOSTORS_IN_RESULT = true
     const val DEFAULT_DISCUSSION_TIMER_SECONDS = 180
 
+    // Must match WordDifficulty.Any.name. Stores that already have their defaults keep the field empty, read as this.
+    const val DEFAULT_DIFFICULTY = "Any"
+
     override suspend fun shouldMigrate(currentData: GamePreferences): Boolean =
         !currentData.defaultSet
 
@@ -43,6 +46,7 @@ object GameDefaultsMigration : DataMigration<GamePreferences> {
                 if (current.discussionTimerSeconds <= 0) {
                     discussionTimerSeconds = DEFAULT_DISCUSSION_TIMER_SECONDS
                 }
+                if (current.difficulty.isEmpty()) difficulty = DEFAULT_DIFFICULTY
                 setDefaultSet(true)
             }
             .build()

@@ -4,6 +4,7 @@ import es.sebas1705.datastore.model.GameData
 import es.sebas1705.models.Categories
 import es.sebas1705.models.GameModel
 import es.sebas1705.models.Modes
+import es.sebas1705.models.WordDifficulty
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -46,5 +47,19 @@ class GameTestMappers {
         assertEquals(3, gameData.impostors)
         assertEquals(false, gameData.showImpostorsInResult)
     }
-}
 
+    @Test
+    fun `a stored difficulty is read and written back`() {
+        WordDifficulty.entries.forEach { difficulty ->
+            assertEquals(difficulty, GameData(difficulty = difficulty.name).toModel().difficulty)
+            assertEquals(difficulty.name, GameModel(difficulty = difficulty).toData().difficulty)
+        }
+    }
+
+    @Test
+    fun `a missing or unknown difficulty is read as any`() {
+        assertEquals(WordDifficulty.Any, GameData(difficulty = "").toModel().difficulty)
+        assertEquals(WordDifficulty.Any, GameData(difficulty = "Impossible").toModel().difficulty)
+        assertEquals(WordDifficulty.Any, GameData().toModel().difficulty)
+    }
+}

@@ -4,6 +4,7 @@ import es.sebas1705.common.mvi.MVIBaseState
 import es.sebas1705.models.Categories
 import es.sebas1705.models.Modes
 import es.sebas1705.models.PlayerRole
+import es.sebas1705.models.WordDifficulty
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.persistentListOf
@@ -19,5 +20,6 @@ data class FaceState(
     val impostorsKnowEachOther: Boolean = false,
     val showNumOfImpostors: Boolean = false,
     val enabledRoles: Set<PlayerRole> = emptySet(),
+    val difficulty: WordDifficulty = WordDifficulty.Any,
     val errorMessage: String? = null
 ) : MVIBaseState

@@ -48,6 +48,10 @@ Replication notes:
 1. Keep setup state in datastore so dialogs and face screen stay synchronized.
 2. Use one read use case plus focused update use cases to avoid large mutation APIs.
 3. Keep enum/string mapping in mappers, not in feature layer.
+4. A new setting needs a field in `GamePreferences.proto`, a default in `GameDefaultsMigration` and a fallback in
+   `GameMapper` for stores written before it existed (`difficulty` reads as `Any` there).
+5. Word difficulty (`WordDifficulty`: Any, Easy 1, Normal 1-2, Hard 2-3) is chosen in the Mode setup. The card counts
+   the words with `ReadDifficultyPoolUseCase` and is only shown when every word of the selected categories is rated.
 
 ## Flow 4: Opendb Trivia Fetch
 
@@ -76,6 +80,9 @@ Replication notes:
 1. Keep event names/properties centralized in analytics config.
 2. Fire analytics from ViewModel side effects, not composables.
 3. Avoid blocking UI work with analytics dispatch.
+4. `game_end` (`LogGameEndUseCase`, sent by `OfflineGameViewModel` when a round reaches its result) carries
+   `difficulty` (the one really played), `winner` and `rounds` (votes held). Enum names and numbers only: never player
+   names or words.
 
 ## Flow 6: Default Words Load (concept map assets -> in-memory words)
 
@@ -135,6 +142,9 @@ Replication notes:
 2. Resolve active language from settings preference before querying words.
 3. Clues are a ranked list of 3 to 8 items with an optional `reveal` digit per clue.
 4. Keep category mapping resilient when converting compiled words into domain models.
+5. `SearchWordsUseCase` applies the difficulty after the categories, over distinct concepts. `DifficultyPool.resolve`
+   gives `Any` (and the case is logged) while some word of the selection is unrated, or when fewer than 20 words would
+   remain; the setup screen uses the same class, so a stored choice never acts while its control is hidden.
 
 ## Flow 9: Offline Round Runtime (Reveal -> Discussion -> Result)
 

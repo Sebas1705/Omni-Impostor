@@ -2,6 +2,7 @@ package es.sebas1705.offlinegame.viewmodel
 
 import es.sebas1705.common.mvi.MVIBaseState
 import es.sebas1705.models.PlayerRole
+import es.sebas1705.models.WordDifficulty
 import es.sebas1705.models.WordModel
 import es.sebas1705.offlinegame.models.OfflineGameResult
 import es.sebas1705.offlinegame.models.OfflineGameStep
@@ -20,6 +21,8 @@ data class OfflineGameState(
     val revealedCurrentCard: Boolean = false,
     val currentSpeakerIndex: Int = 0,
     val wordEntry: WordModel? = null,
+    /** Difficulty the word was picked with: [WordDifficulty.Any] when the chosen one could not be used. */
+    val difficulty: WordDifficulty = WordDifficulty.Any,
     val correctVotes: Int = 0,
     val incorrectVotes: Int = 0,
     val guessFeedback: String? = null,

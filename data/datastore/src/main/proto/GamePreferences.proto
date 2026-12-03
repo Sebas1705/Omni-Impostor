@@ -15,4 +15,6 @@ message GamePreferences {
     bool show_num_of_impostors = 9;
     // Names of the special PlayerRole values switched on for the next game; empty on installs before 1.6.0.
     repeated string enabled_roles = 10;
+    // Name of the WordDifficulty value; empty on installs before 1.6.0 and read as "Any".
+    string difficulty = 11;
 }

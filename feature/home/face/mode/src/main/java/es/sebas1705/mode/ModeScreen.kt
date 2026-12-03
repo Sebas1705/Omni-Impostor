@@ -1,10 +1,14 @@
 package es.sebas1705.mode
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import es.sebas1705.common.FaceState
 import es.sebas1705.mode.design.ModeDesign
 import es.sebas1705.mode.viewmodel.ModeIntent
@@ -19,10 +23,22 @@ fun ModeScreen(
     onBack: () -> Unit = {},
     modeViewModel: ModeViewModel = hiltViewModel()
 ) {
+    val uiState by modeViewModel.uiState.collectAsStateWithLifecycle()
+    val categories = remember(faceState.categoriesStates) {
+        faceState.categoriesStates.filterValues { it }.keys.toSet()
+    }
+    LaunchedEffect(categories) {
+        modeViewModel.eventHandler(ModeIntent.LoadWordPool(categories))
+    }
+
     ModeDesign(
         modifier = modifier,
         faceState = faceState,
-        onSave = { selectedMode, selectedImpostors, selectedShowImpostorsInResult, selectedTimer, selectedKnow, selectedShowNumOfImpostors, selectedRoles ->
+        // A count of other categories, left from an earlier visit, is never shown.
+        wordPool = uiState.wordPool.takeIf { uiState.poolCategories == categories },
+        onSave = {
+                selectedMode, selectedImpostors, selectedShowImpostorsInResult, selectedTimer,
+                selectedKnow, selectedShowNumOfImpostors, selectedRoles, selectedDifficulty ->
             modeViewModel.eventHandler(
                 ModeIntent.Save(
                     mode = selectedMode,
@@ -31,7 +47,8 @@ fun ModeScreen(
                     discussionTimerSeconds = selectedTimer,
                     impostorsKnowEachOther = selectedKnow,
                     showNumOfImpostors = selectedShowNumOfImpostors,
-                    enabledRoles = selectedRoles
+                    enabledRoles = selectedRoles,
+                    difficulty = selectedDifficulty
                 )
             )
             onBack()

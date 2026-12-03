@@ -12,6 +12,7 @@ package es.sebas1705.analytics.config
  * @property SignOut [EventLog]: Sign out event log
  * @property SignInGoogle [EventLog]: Sign in with google event log
  * @property ChargeTime [EventLog]: Charge time event log
+ * @property GameEnd [EventLog]: An offline game reached its result
  *
  * @since 0.1.0
  * @author Sebas1705 01/03/2025
@@ -24,4 +25,5 @@ sealed class EventLog(val tag: String) {
     data object SignOut : EventLog("sign_out")
     data object SignInGoogle : EventLog("sign_in_google")
     data object ChargeTime : EventLog("charge_time")
+    data object GameEnd : EventLog("game_end")
 }

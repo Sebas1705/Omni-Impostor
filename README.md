@@ -21,6 +21,7 @@ Built on **multi-module Clean Architecture** with Firebase, Hilt, and Material D
 |---|---|
 | Offline party game | Pass-the-phone play with a local word bank (ES/EN) |
 | Special roles (optional) | Blank impostor, Jester and Detective, each switched on in the game setup (off by default) |
+| Word difficulty (once rated) | Any, Easy, Normal or Hard in the game setup. The control appears when every word of the selected categories has a rating; no word is rated yet |
 | Animated reveal card | 3D flip reveals each player's secret word privately |
 | Word categories | 44 categories in a local word bank (ES/EN), stored on the device |
 | Ranking system | Local leaderboard with win counts and streaks, stored on the device |
@@ -37,7 +38,7 @@ Built on **multi-module Clean Architecture** with Firebase, Hilt, and Material D
 | UI | Jetpack Compose · Material 3 · Navigation Compose |
 | DI | Hilt |
 | Data | Firebase Auth · Firestore (clue ratings) · Couchbase Lite (words, ranking) · DataStore · Retrofit and Room modules exist but the game does not use them yet |
-| Analytics | Firebase Analytics · Crashlytics |
+| Analytics | Firebase Analytics (including a `game_end` event with enum names and numbers only) · Crashlytics |
 | Architecture | Multi-module Clean Architecture (`app / core / data / domain / feature`) |
 | Quality | Detekt · LeakCanary · Chucker · GitHub Actions CI |
 
