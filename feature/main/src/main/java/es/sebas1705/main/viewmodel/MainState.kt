@@ -19,7 +19,7 @@ data class MainState(
     val isUserLogged: Boolean = false,
     val isGuestUser: Boolean = false,
     val soundVolume: Float = 1f,
-    val appLanguage: AppLanguage = AppLanguage.English,
+    val appLanguage: AppLanguage? = null,
     val themeContrast: ThemeContrast = ThemeContrast.Low,
     val forceCompactTables: Boolean = false,
     val darkThemePreference: DarkThemePreference = DarkThemePreference.System,
