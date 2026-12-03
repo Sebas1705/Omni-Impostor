@@ -51,6 +51,7 @@ JSON Lines keeps diffs and review batches line based, like the current one-entry
 | `translatable` | boolean, default `true` | `false` marks a proper name (Spiderman, The Beatles): a language without its own label uses the text of another one, so no translation is needed; a language may still carry an explicit label (`Los Beatles`). Hints are still per language. |
 | `todo` | string[] | Languages still missing while the concept is being completed, e.g. `["es"]` for a migrated English-only word. The release check fails if any concept has `todo`. |
 | `status` | `approved` (default) / `proposed` | `proposed` = written by the AI, not reviewed. |
+| `difficulty` | `1`, `2` or `3`, optional | How widely the word is known (section 19). One value per concept; absent while unrated. |
 
 Hint: `t` (text, 1 to 3 words), `type` (default `association`), `w` (1 to 5, default 3), `status`.
 
@@ -164,7 +165,7 @@ merged), so the pick is uniform over concepts; `WordJson`, `WordDoc` and `WordMo
 On the source files: unique ids and id pattern; links reference existing concepts; no self or duplicate links; `es` label
 present unless `todo` or `translatable: false`; label text 1 to 4 words and hint text 1 to 3 words, not blank, no parentheses, no separators (`「」|;`); categories exist
 and are non-empty; weights 1 to 5; known link types; two concepts with the same label in a language must differ by a sense
-tag; every `(concept, language)` compiles to at least 3 clues at `normal`; `proposed` records are never compiled.
+tag; `difficulty`, when present, is 1, 2 or 3; every `(concept, language)` compiles to at least 3 clues at `normal`; `proposed` records are never compiled.
 Release check: no `todo`. `CompiledWordsValidationTest` compiles the real map with the Kotlin compiler and checks the shape
 of the words, and `ConceptCompilerParityTest` keeps the Kotlin and Node compilers equal, so both layers are covered.
 
@@ -366,3 +367,34 @@ tooling tests pass, and on the emulator the clues given at low help matched the 
   Terrorista internacional) move to `adult_18_plus`; Mercenario, Espía cibernético, Hacker, Influencer, Streamer and Vlogger stay.
   `professions_es` now has 152 words, `social_media_and_streamers_es` 87 and `adult_18_plus_es` 138.
 - The generic clue `Expansión` was removed from the 14 Spanish video game entries that had it (links to the concept `expansion`); it stays on Big Bang, Energía Oscura, Gigante Roja and Adquisición, where it means something. Their clue order changed slightly because the concept has fewer incoming links now.
+
+## 19. Word difficulty
+
+Design: [game expansion](../../designs/2026-11-29-game-expansion-design.md), part A. The graph cannot tell a well-known word
+from an obscure one (every link has the same weight and most concepts have no incoming link), so difficulty is reviewed data.
+
+| Level | Meaning |
+|---|---|
+| 1 | Everyday word that almost everyone knows. |
+| 2 | Known, but less common. |
+| 3 | Niche or specialised. |
+
+One value per concept, whatever the language: it is judged for a Spanish-speaking audience and spot-checked in English.
+A word is rated in its primary (first) category, next to its neighbours. Clue-only concepts are never secret words and are
+not rated. Both compilers emit `difficulty` on the words of a rated concept and drop any other value.
+
+Review flow:
+
+1. `node scripts/words/proposals.mjs export difficulty <inDir>` writes the unrated concepts, one category per batch
+   (`difficulty-<category>-NNN.in.jsonl`).
+2. Two independent AI passes answer each batch with `{"id","difficulty","why"}` lines, each pass in its own folder, in files
+   with the same name without `.in`.
+3. `proposals.mjs compare <passA> <passB> <outDir>` writes `difficulty-agreed.jsonl` and `difficulty-disputed.jsonl` and
+   prints the disagreement rate.
+4. The owner spot-checks the agreed values (`proposals.mjs sample <outDir>/difficulty-agreed.jsonl 100`) and writes a
+   `difficulty` on every disputed line (`proposals.mjs review` shows both answers). A line without one cannot be applied.
+5. `proposals.mjs apply <outDir>/difficulty-agreed.jsonl <outDir>/difficulty-disputed.jsonl`, then
+   `node scripts/words/compile.mjs`, which reports words and average clues per level in every list.
+
+Later corrections use `edit.mjs difficulty <id> <1|2|3|none>`. Once every concept is rated, CI can require it with
+`compile.mjs --require-difficulty`; until then unrated concepts are allowed and the game treats them as before.

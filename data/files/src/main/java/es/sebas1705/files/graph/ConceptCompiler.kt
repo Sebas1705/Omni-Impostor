@@ -97,8 +97,9 @@ class ConceptCompiler(private val map: ConceptMap) {
             if (compiled.clues.size < MIN_CLUES) continue
             // one digit per clue, only written when some clue is not level 1 (keeps the list small)
             val reveal = if (compiled.reveal.all { it == 1 }) null else compiled.reveal.joinToString("")
+            val difficulty = concept.difficulty?.takeIf { it in DIFFICULTIES }
             for (category in wanted) {
-                words += WordJson(compiled.label, compiled.clues, category, reveal, concept.id)
+                words += WordJson(compiled.label, compiled.clues, category, reveal, concept.id, difficulty)
             }
         }
         return words.sortedWith(compareBy<WordJson> { it.word }.thenBy { it.conceptId })
@@ -107,6 +108,9 @@ class ConceptCompiler(private val map: ConceptMap) {
     companion object {
 
         val LANGUAGES = listOf("es", "en")
+
+        /** The levels a concept can be rated with; anything else counts as unrated, as in lib.mjs. */
+        private val DIFFICULTIES = 1..3
 
         private const val MAX_CLUES = 8
         private const val MIN_CLUES = 3

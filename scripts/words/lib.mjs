@@ -16,6 +16,8 @@ export const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 export const REVEAL = { association: 1, context: 1, contrast: 2, broader: 2, part: 2, synonym: 3 };
 export const MAX_REVEAL = { low: 1, normal: 2, high: 3 };
 export const LIMITS = { maxClues: 8, minClues: 3, floor: 0.2, hubK: 8 };
+/** How widely a word is known: 1 everyday, 2 less common, 3 niche or specialised (one value per concept). */
+export const DIFFICULTIES = [1, 2, 3];
 
 export const norm = (s) =>
   s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim().replace(/\s+/g, ' ').replace(/^(the|el|la|los|las|un|una)\s/, '');
@@ -146,8 +148,9 @@ export function compileAll(map, level = 'high') {
       if (r.atNormal < LIMITS.minClues) weakAtNormal.push(`${concept.id} (${lang}): ${r.atNormal}`);
       // `reveal` (one digit per clue: 1 weak, 2 medium, 3 strong giveaway) is only written when some clue is not level 1
       const reveal = r.reveal.every((x) => x === 1) ? undefined : r.reveal.join('');
+      const difficulty = DIFFICULTIES.includes(concept.difficulty) ? concept.difficulty : undefined;
       for (const category of concept.categories) {
-        (files[`${category}_${lang}`] ??= []).push({ word: r.label, clues: r.clues, reveal, category, conceptId: concept.id });
+        (files[`${category}_${lang}`] ??= []).push({ word: r.label, clues: r.clues, reveal, category, conceptId: concept.id, difficulty });
       }
     }
   }
@@ -157,6 +160,6 @@ export function compileAll(map, level = 'high') {
 
 /** Same layout as the hand-written files: CRLF, 2/4 space indent, one entry per line, no BOM. */
 export function serialize(entries) {
-  const lines = entries.map((e) => `    ${JSON.stringify({ word: e.word, clues: e.clues, ...(e.reveal ? { reveal: e.reveal } : {}), category: e.category, conceptId: e.conceptId })}`);
+  const lines = entries.map((e) => `    ${JSON.stringify({ word: e.word, clues: e.clues, ...(e.reveal ? { reveal: e.reveal } : {}), category: e.category, conceptId: e.conceptId, ...(e.difficulty ? { difficulty: e.difficulty } : {}) })}`);
   return `{\r\n  "words": [\r\n${lines.join(',\r\n')}\r\n  ]\r\n}`;
 }

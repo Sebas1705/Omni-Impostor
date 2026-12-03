@@ -30,6 +30,8 @@ data class Concept(
     /** Generic topic word: kept as a clue of other concepts, never offered as a secret word. */
     val clueOnly: Boolean = false,
     val status: String = "approved",
+    /** How widely the word is known: 1 everyday, 2 less common, 3 niche. Null until the word is rated. */
+    val difficulty: Int? = null,
 )
 
 /** One line of `links.jsonl`: the label of [to] becomes a clue of [from]. */

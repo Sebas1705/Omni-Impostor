@@ -5,6 +5,7 @@
  *   node scripts/words/compile.mjs            # report what would not play well and refresh docs/word-map/index.html
  *   node scripts/words/compile.mjs --golden   # rewrite the expected lists of the fixture (after changing lib.mjs rules)
  *   node scripts/words/compile.mjs --check    # exit 1 when the fixture's expected lists are out of date
+ *   node scripts/words/compile.mjs --require-difficulty  # the report, and exit 1 while a playable concept is unrated
  *
  * The app does NOT read compiled lists: it bundles concepts.jsonl / links.jsonl and compiles them on the device with
  * ConceptCompiler.kt, a port of compileAll in lib.mjs. The fixture in scripts/words/fixtures/graph (with its expected
@@ -13,7 +14,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { LANGS, cmp, compileAll, loadMap, root, serialize } from './lib.mjs';
+import { DIFFICULTIES, LANGS, cmp, compileAll, loadMap, root, serialize } from './lib.mjs';
 
 export const fixtureDir = join(root, 'scripts/words/fixtures/graph');
 
@@ -23,6 +24,38 @@ export function flatLists(files, lang) {
     .filter(([name]) => name.endsWith(`_${lang}`))
     .flatMap(([, entries]) => entries)
     .sort((a, b) => cmp(a.word, b.word) || cmp(a.conceptId, b.conceptId));
+}
+
+/**
+ * Difficulty coverage of the compiled words: for every `category_lang` list, how many words each level has and their
+ * average number of clues. `unrated` counts distinct concepts; `emptyLevels` lists fully rated lists lacking a level.
+ */
+export function difficultyReport(files) {
+  const lists = [];
+  const unrated = new Set();
+  for (const name of Object.keys(files).sort(cmp)) {
+    const entries = files[name];
+    for (const e of entries) if (!e.difficulty) unrated.add(e.conceptId);
+    const levels = DIFFICULTIES.map((level) => {
+      const words = entries.filter((e) => e.difficulty === level);
+      return { level, words: words.length, clues: words.length ? words.reduce((n, e) => n + e.clues.length, 0) / words.length : 0 };
+    });
+    lists.push({ name, total: entries.length, rated: entries.filter((e) => e.difficulty).length, levels });
+  }
+  const emptyLevels = lists.filter((l) => l.rated === l.total)
+    .flatMap((l) => l.levels.filter((x) => !x.words).map((x) => `${l.name}: no word of level ${x.level}`));
+  return { lists, unrated: [...unrated].sort(cmp), emptyLevels };
+}
+
+function printDifficulty({ lists, unrated, emptyLevels }) {
+  if (!lists.some((l) => l.rated)) { console.log(`difficulty: no concept rated yet (${unrated.length} pending)`); return; }
+  console.log('difficulty, words per level (average clues):');
+  for (const l of lists) {
+    const cells = l.levels.map((x) => `${x.level}: ${x.words} (${x.clues.toFixed(1)})`).join('  ');
+    console.log(`  ${l.name}  ${cells}${l.rated < l.total ? `  unrated: ${l.total - l.rated}` : ''}`);
+  }
+  console.log(`difficulty: ${unrated.length} concept(s) unrated`);
+  if (emptyLevels.length) console.log(` - ${emptyLevels.join('\n - ')}`);
 }
 
 export function expectedFixture() {
@@ -54,7 +87,13 @@ if (process.argv[1] && import.meta.url.endsWith(process.argv[1].replace(/[\\]/g,
     console.log(`the app will compile: ${total} entries`);
     if (underfilled.length) console.log(`not playable (fewer than 3 clues): ${underfilled.length}\n - ${underfilled.slice(0, 15).join('\n - ')}`);
     console.log(`fewer than 3 clues at help level normal (the app falls back to all clues): ${weakAtNormal.length}`);
+    const difficulty = difficultyReport(files);
+    printDifficulty(difficulty);
     const v = spawnSync(process.execPath, [join(root, 'scripts/words/export-viewer.mjs')], { stdio: 'inherit' }); // keep docs/word-map in step
     if (v.status !== 0) process.exit(v.status ?? 1);
+    if (process.argv.includes('--require-difficulty') && difficulty.unrated.length) {
+      console.error(`unrated: ${difficulty.unrated.slice(0, 15).join(', ')}${difficulty.unrated.length > 15 ? ', ...' : ''}`);
+      process.exit(1);
+    }
   }
 }

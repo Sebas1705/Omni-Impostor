@@ -13,6 +13,8 @@ data class WordJson(
     val reveal: String? = null,
     /** Id of the concept in `data/files/concepts` the entry was compiled from (absent in hand-written lists). */
     val conceptId: String? = null,
+    /** 1 everyday, 2 less common, 3 niche; absent while the concept is not rated. */
+    val difficulty: Int? = null,
 )
 
 
