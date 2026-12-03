@@ -19,6 +19,7 @@ import es.sebas1705.domain.managers.SoundPoolManager
 import es.sebas1705.game.words.SearchWordsUseCase
 import es.sebas1705.game.words.SubmitClueRatingsUseCase
 import es.sebas1705.models.ClueRating
+import es.sebas1705.models.ImpostorKind
 import es.sebas1705.models.Modes
 import es.sebas1705.models.PlayerRole
 import es.sebas1705.offlinegame.models.OfflineGameResult
@@ -112,7 +113,8 @@ class OfflineGameViewModel internal constructor(
             .onFailure { logW("audio switch failed: ${it.message}") }
         logI(
             "initialize start playersRaw=${intent.players.size} categories=${intent.categories.size} " +
-                "mode=${intent.mode} impostorsRequested=${intent.impostors} difficulty=${intent.difficulty}"
+                "mode=${intent.mode} impostorsRequested=${intent.impostors} difficulty=${intent.difficulty} " +
+                "impostorKind=${intent.impostorKind}"
         )
         val players = intent.players
             .map { it.trim() }
@@ -136,9 +138,9 @@ class OfflineGameViewModel internal constructor(
             it.copy(isLoading = true, errorMessage = null)
         }
 
-        val search = searchWordsUseCase(intent.categories, intent.difficulty)
+        val search = searchWordsUseCase(intent.categories, intent.difficulty, intent.impostorKind, players.size)
         val words = search.words
-        logD("initialize wordsFound=${words.size} difficulty=${search.difficulty}")
+        logD("initialize wordsFound=${words.size} difficulty=${search.difficulty} impostorKind=${search.impostorKind}")
         if (words.isEmpty()) {
             logW("initialize aborted reason=no_words")
             updateUi {
@@ -151,6 +153,9 @@ class OfflineGameViewModel internal constructor(
         }
 
         val selectedWord = words.random()
+        val readsClues = search.impostorKind == ImpostorKind.Clue
+        // The search only returns words with a similar word for the other kind.
+        val similarWord = if (readsClues) null else selectedWord.similar.random()
         val impostorCount = resolveImpostorCount(
             mode = intent.mode,
             requested = intent.impostors,
@@ -186,15 +191,22 @@ class OfflineGameViewModel internal constructor(
                 currentRevealIndex = 0,
                 revealedCurrentCard = false,
                 currentSpeakerIndex = startingPlayerIndex,
-                wordEntry = selectedWord.copy(clue = ClueArrangement.arrange(selectedWord.clue, clueIndexes)),
+                wordEntry = if (readsClues) {
+                    selectedWord.copy(clue = ClueArrangement.arrange(selectedWord.clue, clueIndexes))
+                } else {
+                    selectedWord
+                },
+                impostorKind = search.impostorKind,
+                similarWord = similarWord,
                 difficulty = search.difficulty,
                 correctVotes = 0,
                 incorrectVotes = 0,
                 guessFeedback = null,
                 result = null,
                 discussionTimerSeconds = intent.discussionTimerSeconds,
-                impostorsKnowEachOther = intent.impostorsKnowEachOther,
-                showNumOfImpostors = intent.showNumOfImpostors,
+                // Neither applies when impostors do not know they are impostors.
+                impostorsKnowEachOther = intent.impostorsKnowEachOther && readsClues,
+                showNumOfImpostors = intent.showNumOfImpostors && readsClues,
             )
         }
         logI("initialize done step=${OfflineGameStep.Reveal}")
@@ -306,7 +318,7 @@ class OfflineGameViewModel internal constructor(
                     alivePlayerIndexes = newAlive,
                     correctVotes = correctVotes,
                     incorrectVotes = incorrectVotes,
-                    guessFeedback = voteFeedback(playerName, isImpostor)
+                    guessFeedback = voteFeedback(playerName, isImpostor, state.impostorsKnowTheirRole)
                 )
             } else {
                 logI("votePlayer finished result=${describeResult(result)}")
@@ -349,8 +361,9 @@ class OfflineGameViewModel internal constructor(
             logD(
                 "submitGuess attempt raw='${value.trim()}' step=${state.step} hasWord=${state.wordEntry != null}"
             )
-            if (state.step != OfflineGameStep.Discussion || state.wordEntry == null) {
-                logW("submitGuess ignored reason=invalid_state")
+            // In a Similar Word round nobody knows they are an impostor, so there is no guess to make.
+            if (state.step != OfflineGameStep.Discussion || state.wordEntry == null || !state.impostorsKnowTheirRole) {
+                logW("submitGuess ignored reason=invalid_state kind=${state.impostorKind}")
                 return@update state
             }
 
@@ -391,17 +404,14 @@ class OfflineGameViewModel internal constructor(
     }
 
     private fun goToRating() = updateUi { state ->
-        if (state.step != OfflineGameStep.Result) {
-            logW("goToRating ignored reason=invalid_step currentStep=${state.step}")
+        // Similar Word impostors read no clue, so such a round has no rating step.
+        if (state.step != OfflineGameStep.Result || !state.impostorsKnowTheirRole) {
+            logW("goToRating ignored currentStep=${state.step} kind=${state.impostorKind}")
             return@updateUi state
         }
         // Only plain impostors read a clue, so only theirs can be rated.
         val clueReaders = state.roles.filterValues { it == PlayerRole.Impostor }.keys
-        val impostorClues = clueReaders.mapNotNull { playerIdx ->
-            val clue = state.wordEntry?.clue
-                ?.getOrNull(playerIdx % (state.wordEntry.clue.size.coerceAtLeast(1)))
-            clue
-        }.distinct()
+        val impostorClues = clueReaders.map { state.clueOf(it) }.filter { it.isNotEmpty() }.distinct()
         val initialRatings = impostorClues.associateWith { true }
         logD("goToRating impostorClues=$impostorClues")
         ratingsSubmitStarted = false
@@ -501,6 +511,7 @@ class OfflineGameViewModel internal constructor(
             reason = reason,
             word = state.wordEntry?.word.orEmpty(),
             impostorNames = state.impostorPlayerIndexes.map { state.players[it] },
+            impostorWord = state.similarWord,
             correctVotes = correctVotes,
             incorrectVotes = incorrectVotes
         ).also { logI("buildResultIfFinished resolved=${describeResult(it)}") }
@@ -523,10 +534,10 @@ class OfflineGameViewModel internal constructor(
         return resolved
     }
 
-    // Role is only revealed in debug builds; release builds keep the vote result neutral.
-    private fun voteFeedback(playerName: String, isImpostor: Boolean): String = context.getString(
+    // Only debug builds name the role, and never in a game where impostors do not know it.
+    private fun voteFeedback(playerName: String, isImpostor: Boolean, mayName: Boolean): String = context.getString(
         when {
-            !BuildConfig.DEBUG -> R.string.core_resources_game_vote_reveal_neutral
+            !BuildConfig.DEBUG || !mayName -> R.string.core_resources_game_vote_reveal_neutral
             isImpostor -> R.string.core_resources_game_vote_reveal_impostor
             else -> R.string.core_resources_game_vote_reveal_civilian
         },
@@ -541,7 +552,8 @@ class OfflineGameViewModel internal constructor(
     // A round is one vote, so a game won by guessing the word before anybody is voted out has none.
     private fun logGameEnd(state: OfflineGameState, winner: OfflineWinner) {
         runCatching {
-            logGameEndUseCase(state.difficulty, winner, state.correctVotes + state.incorrectVotes)
+            val votes = state.correctVotes + state.incorrectVotes
+            logGameEndUseCase(state.difficulty, winner, votes, state.impostorKind)
         }.onFailure { logW("logGameEnd failed: ${it.message}") }
     }
 

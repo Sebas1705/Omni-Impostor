@@ -44,6 +44,7 @@ import es.sebas1705.offlinegame.ui.components.RevealGameInfoBar
 import es.sebas1705.offlinegame.ui.components.RevealHeader
 import es.sebas1705.offlinegame.ui.components.RevealProgressDots
 import es.sebas1705.offlinegame.viewmodel.OfflineGameState
+import es.sebas1705.offlinegame.viewmodel.cardOf
 import es.sebas1705.ui.components.PrimaryActionButton
 import es.sebas1705.ui.theme.AppDimens
 
@@ -57,11 +58,7 @@ internal fun OfflineGameRevealScreen(
     modifier: Modifier = Modifier,
 ) {
     val playerIndex = uiState.currentRevealIndex
-    val role = uiState.roleOf(playerIndex)
-    val wordEntry = uiState.wordEntry
-    val clue = wordEntry?.clue
-        ?.getOrNull(playerIndex % (wordEntry.clue.size.coerceAtLeast(1)))
-        .orEmpty()
+    val card = uiState.cardOf(playerIndex)
 
     // rememberSaveable survives rotation; a plain remember would reset the overlay on config change,
     // causing the current player's card to be visible to the wrong player.
@@ -97,7 +94,8 @@ internal fun OfflineGameRevealScreen(
                         RevealHeader(
                             playerIndex = playerIndex,
                             playersSize = uiState.players.size,
-                            currentPlayerName = uiState.currentPlayerName
+                            currentPlayerName = uiState.currentPlayerName,
+                            sharedWordGame = !uiState.impostorsKnowTheirRole
                         )
                         RevealProgressDots(
                             currentRevealIndex = playerIndex,
@@ -128,9 +126,7 @@ internal fun OfflineGameRevealScreen(
                     ) {
                         RevealCard(
                             uiState = uiState,
-                            role = role,
-                            clue = clue,
-                            word = wordEntry?.word.orEmpty(),
+                            card = card,
                             rotationY = rotationY,
                             fillHeight = true,
                             onRevealDone = onRevealDone
@@ -146,7 +142,8 @@ internal fun OfflineGameRevealScreen(
                     RevealHeader(
                         playerIndex = playerIndex,
                         playersSize = uiState.players.size,
-                        currentPlayerName = uiState.currentPlayerName
+                        currentPlayerName = uiState.currentPlayerName,
+                        sharedWordGame = !uiState.impostorsKnowTheirRole
                     )
                     Spacer(Modifier.height(AppDimens.spacing.sm))
                     RevealProgressDots(
@@ -164,9 +161,7 @@ internal fun OfflineGameRevealScreen(
                     ) {
                         RevealCard(
                             uiState = uiState,
-                            role = role,
-                            clue = clue,
-                            word = wordEntry?.word.orEmpty(),
+                            card = card,
                             rotationY = rotationY,
                             onRevealDone = onRevealDone
                         )
@@ -189,6 +184,7 @@ internal fun OfflineGameRevealScreen(
         if (showPassPhoneOverlay) {
             val nextPlayerName = uiState.players.getOrElse(playerIndex + 1) { "" }
             PassPhoneOverlay(
+                sharedWordGame = !uiState.impostorsKnowTheirRole,
                 hasNextPlayer = uiState.hasMoreRevealPlayers,
                 nextPlayerName = nextPlayerName,
                 onReady = {
@@ -202,6 +198,7 @@ internal fun OfflineGameRevealScreen(
 
 @Composable
 private fun PassPhoneOverlay(
+    sharedWordGame: Boolean,
     hasNextPlayer: Boolean,
     nextPlayerName: String,
     onReady: () -> Unit
@@ -242,7 +239,10 @@ private fun PassPhoneOverlay(
                     textAlign = TextAlign.Center
                 )
                 Text(
-                    text = stringResource(R.string.core_resources_all_revealed_body),
+                    text = stringResource(
+                        if (sharedWordGame) R.string.core_resources_all_revealed_body_word
+                        else R.string.core_resources_all_revealed_body
+                    ),
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center

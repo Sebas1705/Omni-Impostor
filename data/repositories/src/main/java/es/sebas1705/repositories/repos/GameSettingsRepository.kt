@@ -33,7 +33,8 @@ class GameSettingsRepository @Inject constructor(
         impostorsKnowEachOther: Boolean,
         showNumOfImpostors: Boolean,
         enabledRoles: List<String>,
-        difficulty: String
+        difficulty: String,
+        impostorKind: String
     ) {
         gamePreferencesDataSource.saveMode(
             mode,
@@ -43,7 +44,8 @@ class GameSettingsRepository @Inject constructor(
             impostorsKnowEachOther,
             showNumOfImpostors,
             enabledRoles,
-            difficulty
+            difficulty,
+            impostorKind
         )
     }
 }

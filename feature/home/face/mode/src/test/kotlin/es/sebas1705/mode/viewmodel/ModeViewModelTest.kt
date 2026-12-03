@@ -1,12 +1,14 @@
 package es.sebas1705.mode.viewmodel
 
 import es.sebas1705.game.settings.UpdateGameModeUseCase
-import es.sebas1705.game.words.ReadDifficultyPoolUseCase
+import es.sebas1705.game.words.ReadWordPoolUseCase
 import es.sebas1705.models.Categories
 import es.sebas1705.models.DifficultyPool
+import es.sebas1705.models.ImpostorKind
 import es.sebas1705.models.Modes
 import es.sebas1705.models.PlayerRole
 import es.sebas1705.models.WordDifficulty
+import es.sebas1705.models.WordPool
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -39,13 +41,13 @@ class ModeViewModelTest {
 
     private val scheduler = TestCoroutineScheduler()
     private val updateGameMode: UpdateGameModeUseCase = mock()
-    private val readPool: ReadDifficultyPoolUseCase = mock()
+    private val readPool: ReadWordPoolUseCase = mock()
     private var collector: Job? = null
 
     private val animals = setOf(Categories.ANIMALS)
     private val music = setOf(Categories.MUSIC)
-    private val animalsPool = DifficultyPool(total = 40, byLevel = mapOf(1 to 40))
-    private val musicPool = DifficultyPool(total = 30, unrated = 30)
+    private val animalsPool = WordPool(all = DifficultyPool(total = 40, byLevel = mapOf(1 to 40)))
+    private val musicPool = WordPool(all = DifficultyPool(total = 30, unrated = 30))
 
     private lateinit var vm: ModeViewModel
 
@@ -73,7 +75,7 @@ class ModeViewModelTest {
         scheduler.runCurrent()
     }
 
-    private fun givenPools(answer: suspend (Set<Categories>) -> DifficultyPool) {
+    private fun givenPools(answer: suspend (Set<Categories>) -> WordPool) {
         readPool.stub { onBlocking { invoke(org.mockito.kotlin.any()) } doSuspendableAnswer { answer(it.getArgument(0)) } }
     }
 
@@ -89,7 +91,7 @@ class ModeViewModelTest {
 
     @Test
     fun `the count of other categories is dropped while the new one is read`() {
-        val slow = CompletableDeferred<DifficultyPool>()
+        val slow = CompletableDeferred<WordPool>()
         givenPools { if (it == animals) animalsPool else slow.await() }
         send(ModeIntent.LoadWordPool(animals))
 
@@ -104,7 +106,7 @@ class ModeViewModelTest {
     @Test
     fun `reading the same categories again keeps the count on screen meanwhile`() {
         var reads = 0
-        val slow = CompletableDeferred<DifficultyPool>()
+        val slow = CompletableDeferred<WordPool>()
         givenPools { if (reads++ == 0) animalsPool else slow.await() }
         send(ModeIntent.LoadWordPool(animals))
 
@@ -115,7 +117,7 @@ class ModeViewModelTest {
 
     @Test
     fun `a slow count that was superseded never overwrites the newer one`() {
-        val slow = CompletableDeferred<DifficultyPool>()
+        val slow = CompletableDeferred<WordPool>()
         givenPools { if (it == animals) slow.await() else musicPool }
         send(ModeIntent.LoadWordPool(animals))
         send(ModeIntent.LoadWordPool(music))
@@ -136,7 +138,7 @@ class ModeViewModelTest {
     }
 
     @Test
-    fun `saving passes the chosen difficulty on`() {
+    fun `saving passes the chosen difficulty and impostor kind on`() {
         send(
             ModeIntent.Save(
                 mode = Modes.Chaos,
@@ -147,11 +149,15 @@ class ModeViewModelTest {
                 showNumOfImpostors = true,
                 enabledRoles = setOf(PlayerRole.Jester),
                 difficulty = WordDifficulty.Normal,
+                impostorKind = ImpostorKind.SimilarWord,
             )
         )
 
         verifyBlocking(updateGameMode) {
-            invoke(Modes.Chaos, 2, false, 60, true, true, setOf(PlayerRole.Jester), WordDifficulty.Normal)
+            invoke(
+                Modes.Chaos, 2, false, 60, true, true, setOf(PlayerRole.Jester), WordDifficulty.Normal,
+                ImpostorKind.SimilarWord
+            )
         }
     }
 }

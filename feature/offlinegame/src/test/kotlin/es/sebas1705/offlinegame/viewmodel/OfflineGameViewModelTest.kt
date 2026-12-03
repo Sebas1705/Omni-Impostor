@@ -11,6 +11,7 @@ import es.sebas1705.game.words.SubmitClueRatingsUseCase
 import es.sebas1705.game.words.WordSearchResult
 import es.sebas1705.models.Categories
 import es.sebas1705.models.ClueRating
+import es.sebas1705.models.ImpostorKind
 import es.sebas1705.models.Modes
 import es.sebas1705.models.PlayerRole
 import es.sebas1705.models.WordDifficulty
@@ -575,7 +576,9 @@ class OfflineGameViewModelTest {
         send(initialize(names, difficulty = WordDifficulty.Hard))
         awaitUntil { it.wordEntry != null }
 
-        verifyBlocking(searchWords) { invoke(eq(setOf(Categories.ANIMALS)), eq(WordDifficulty.Hard)) }
+        verifyBlocking(searchWords) {
+            invoke(eq(setOf(Categories.ANIMALS)), eq(WordDifficulty.Hard), eq(ImpostorKind.Clue), eq(4))
+        }
         assertEquals(WordDifficulty.Hard, state.difficulty)
     }
 
@@ -597,7 +600,7 @@ class OfflineGameViewModelTest {
         send(OfflineGameIntent.VotePlayer(impostor))
         send(OfflineGameIntent.VotePlayer(impostor))
 
-        verify(logGameEnd, times(1)).invoke(WordDifficulty.Any, OfflineWinner.Civilians, 2)
+        verify(logGameEnd, times(1)).invoke(WordDifficulty.Any, OfflineWinner.Civilians, 2, ImpostorKind.Clue)
     }
 
     @Test
@@ -608,12 +611,12 @@ class OfflineGameViewModelTest {
         send(OfflineGameIntent.SubmitGuess("arbol"))
         send(OfflineGameIntent.SubmitGuess("arbol"))
 
-        verify(logGameEnd, times(1)).invoke(WordDifficulty.Normal, OfflineWinner.Impostors, 0)
+        verify(logGameEnd, times(1)).invoke(WordDifficulty.Normal, OfflineWinner.Impostors, 0, ImpostorKind.Clue)
     }
 
     @Test
     fun `a failing analytics call does not stop the result or the ranking`() {
-        whenever(logGameEnd.invoke(any(), any(), any())).thenThrow(IllegalStateException("no analytics"))
+        whenever(logGameEnd.invoke(any(), any(), any(), any())).thenThrow(IllegalStateException("no analytics"))
         startDiscussion()
 
         send(OfflineGameIntent.SubmitGuess("arbol"))
@@ -629,7 +632,225 @@ class OfflineGameViewModelTest {
         send(initialize(names))
         awaitUntil { it.errorMessage != null }
 
-        verify(logGameEnd, never()).invoke(any(), any(), any())
+        verify(logGameEnd, never()).invoke(any(), any(), any(), any())
+    }
+
+    // endregion
+
+    // region similar word
+
+    private val similarWords = listOf("Arbusto", "Planta")
+
+    /** A Similar Word round; the search is what decides the kind, so it is told to return it. */
+    private fun startSimilar(
+        players: List<String> = names,
+        impostors: Int = 1,
+        enabledRoles: Set<PlayerRole> = emptySet(),
+        discussion: Boolean = true,
+    ) {
+        givenSearch(
+            WordSearchResult(listOf(word.copy(similar = similarWords)), impostorKind = ImpostorKind.SimilarWord)
+        )
+        send(
+            initialize(
+                players, impostors = impostors, enabledRoles = enabledRoles,
+                impostorKind = ImpostorKind.SimilarWord, tellImpostors = true
+            )
+        )
+        awaitUntil { it.wordEntry != null }
+        if (!discussion) return
+        repeat(players.size) {
+            send(OfflineGameIntent.MarkRevealDone)
+            send(OfflineGameIntent.NextRevealPlayer)
+        }
+        assertEquals(OfflineGameStep.Discussion, state.step)
+    }
+
+    @Test
+    fun `the search is asked for the chosen kind with the number of distinct players`() {
+        send(initialize(listOf("Ana", "Ana ", "Beto", "Carla", "Dani"), impostorKind = ImpostorKind.SimilarWord))
+
+        verifyBlocking(searchWords) {
+            invoke(eq(setOf(Categories.ANIMALS)), eq(WordDifficulty.Any), eq(ImpostorKind.SimilarWord), eq(4))
+        }
+    }
+
+    @Test
+    fun `a search that falls back to clues plays an ordinary clue game`() {
+        send(initialize(names, impostorKind = ImpostorKind.SimilarWord, tellImpostors = true))
+        awaitUntil { it.wordEntry != null }
+
+        assertEquals(ImpostorKind.Clue, state.impostorKind)
+        assertNull(state.similarWord)
+        assertTrue(state.impostorsKnowEachOther)
+        assertTrue(state.showNumOfImpostors)
+    }
+
+    @Test
+    fun `one of the similar words is picked at the start and civilians keep the word`() {
+        val picked = mutableSetOf<String>()
+        repeat(40) {
+            vm = newViewModel()
+            startSimilar(discussion = false)
+            val similar = requireNotNull(state.similarWord)
+            picked += similar
+            assertTrue(similar in similarWords)
+            names.indices.forEach { player ->
+                val expected = if (player in state.impostorPlayerIndexes) similar else "Árbol"
+                assertEquals(expected, state.cardOf(player).secret)
+            }
+        }
+        assertEquals(similarWords.toSet(), picked)
+    }
+
+    @Test
+    fun `civilians and impostors get the same face`() {
+        startSimilar(players = sixPlayers, impostors = 2, discussion = false)
+
+        assertEquals(2, state.impostorPlayerIndexes.size)
+        sixPlayers.indices.forEach { assertEquals(RevealFace.SharedWord, state.cardOf(it).face) }
+    }
+
+    @Test
+    fun `settings that would tell impostors apart are switched off`() {
+        startSimilar(discussion = false)
+
+        assertFalse(state.impostorsKnowEachOther)
+        assertFalse(state.showNumOfImpostors)
+        assertFalse(state.impostorsKnowTheirRole)
+    }
+
+    @Test
+    fun `special roles are dealt as usual and the blank impostor gets no word`() {
+        startSimilar(players = sixPlayers, impostors = 2, enabledRoles = PlayerRole.specials.toSet(), discussion = false)
+
+        PlayerRole.specials.forEach { assertEquals("$it", 1, state.roles.values.count { role -> role == it }) }
+        assertEquals(2, state.impostorPlayerIndexes.size)
+        assertEquals(RevealCardData(RevealFace.Blank, ""), state.cardOf(indexOf(PlayerRole.Blank)))
+        assertEquals(RevealCardData(RevealFace.Jester, "Árbol"), state.cardOf(indexOf(PlayerRole.Jester)))
+        assertEquals(RevealCardData(RevealFace.Detective, "Árbol"), state.cardOf(indexOf(PlayerRole.Detective)))
+        assertEquals(
+            RevealCardData(RevealFace.SharedWord, requireNotNull(state.similarWord)),
+            state.cardOf(indexOf(PlayerRole.Impostor))
+        )
+        val (a, b) = requireNotNull(state.detectivePair)
+        assertEquals(1, listOf(a, b).count { state.roleOf(it).isImpostorTeam })
+    }
+
+    @Test
+    fun `vote feedback never names the role`() {
+        startSimilar(players = sixPlayers, impostors = 2)
+        val civilian = (state.alivePlayerIndexes - state.impostorPlayerIndexes).first()
+        val impostor = state.impostorPlayerIndexes.first()
+
+        send(OfflineGameIntent.VotePlayer(civilian))
+        assertEquals(neutralFeedback(civilian), state.guessFeedback)
+        send(OfflineGameIntent.VotePlayer(impostor))
+        assertEquals(neutralFeedback(impostor), state.guessFeedback)
+    }
+
+    private fun neutralFeedback(player: Int) =
+        context.getString(R.string.core_resources_game_vote_reveal_neutral, state.players[player])
+
+    @Test
+    fun `nobody can guess the word, not even correctly`() {
+        startSimilar()
+        val before = state
+
+        send(OfflineGameIntent.SubmitGuess("arbol"))
+        send(OfflineGameIntent.SubmitGuess("arbusto"))
+        send(OfflineGameIntent.SubmitGuess(""))
+
+        assertEquals(before.copy(timerSecondsLeft = state.timerSecondsLeft), state)
+        assertEquals(OfflineGameStep.Discussion, state.step)
+        verifyNoInteractions(recordMatch)
+        verifyNoInteractions(logGameEnd)
+    }
+
+    @Test
+    fun `civilians win by voting out the impostor, the result shows both words and they score`() {
+        startSimilar()
+        val impostor = state.impostorPlayerIndexes.single()
+
+        send(OfflineGameIntent.VotePlayer(impostor))
+
+        val result = requireNotNull(state.result)
+        assertEquals(OfflineWinner.Civilians, result.winner)
+        assertEquals("Árbol", result.word)
+        assertEquals(state.similarWord, result.impostorWord)
+        verifyBlocking(recordMatch, times(1)) {
+            invoke(
+                eq(names.toSet()),
+                eq(names.filterIndexed { i, _ -> i != impostor }.toSet()),
+                eq(emptySet()),
+                eq(emptySet()),
+            )
+        }
+        verify(logGameEnd).invoke(WordDifficulty.Any, OfflineWinner.Civilians, 1, ImpostorKind.SimilarWord)
+    }
+
+    @Test
+    fun `four players end in a tie when one civilian and the impostor remain`() {
+        startSimilar()
+        val civilians = (state.alivePlayerIndexes - state.impostorPlayerIndexes).toList()
+
+        send(OfflineGameIntent.VotePlayer(civilians[0]))
+        send(OfflineGameIntent.VotePlayer(civilians[1]))
+
+        val result = requireNotNull(state.result)
+        assertEquals(OfflineWinner.Tie, result.winner)
+        assertEquals(state.similarWord, result.impostorWord)
+        verifyBlocking(recordMatch) { invoke(eq(names.toSet()), eq(emptySet()), eq(emptySet()), eq(emptySet())) }
+    }
+
+    @Test
+    fun `impostors who never knew win and score when they outnumber the civilians`() {
+        startSimilar(players = sixPlayers, impostors = 2, enabledRoles = setOf(PlayerRole.Blank))
+        val civilians = (state.alivePlayerIndexes - state.impostorPlayerIndexes).toList()
+
+        civilians.take(3).forEach { send(OfflineGameIntent.VotePlayer(it)) }
+
+        assertEquals(OfflineWinner.Impostors, requireNotNull(state.result).winner)
+        val impostorNames = state.impostorPlayerIndexes.map { sixPlayers[it] }.toSet()
+        verifyBlocking(recordMatch) {
+            invoke(eq(sixPlayers.toSet()), eq(emptySet()), eq(impostorNames), eq(emptySet()))
+        }
+    }
+
+    @Test
+    fun `voting out the jester still wins the game for the jester alone`() {
+        startSimilar(players = sixPlayers, enabledRoles = setOf(PlayerRole.Jester))
+        val jester = indexOf(PlayerRole.Jester)
+
+        send(OfflineGameIntent.VotePlayer(jester))
+
+        val result = requireNotNull(state.result)
+        assertEquals(OfflineWinner.Jester, result.winner)
+        assertEquals(state.similarWord, result.impostorWord)
+        verifyBlocking(recordMatch) {
+            invoke(eq(sixPlayers.toSet()), eq(emptySet()), eq(emptySet()), eq(setOf(sixPlayers[jester])))
+        }
+    }
+
+    @Test
+    fun `there is no rating step`() {
+        startSimilar()
+        send(OfflineGameIntent.VotePlayer(state.impostorPlayerIndexes.single()))
+
+        send(OfflineGameIntent.GoToRating)
+
+        assertEquals(OfflineGameStep.Result, state.step)
+        assertTrue(state.clueRatings.isEmpty())
+        verifyNoInteractions(submitRatings)
+    }
+
+    @Test
+    fun `a clue game has no impostor word`() {
+        startDiscussion()
+
+        send(OfflineGameIntent.VotePlayer(state.impostorPlayerIndexes.single()))
+
+        assertNull(requireNotNull(state.result).impostorWord)
     }
 
     // endregion
@@ -637,7 +858,7 @@ class OfflineGameViewModelTest {
     // region helpers
 
     private fun givenSearch(result: WordSearchResult) {
-        searchWords.stub { onBlocking { invoke(any(), any()) } doReturn result }
+        searchWords.stub { onBlocking { invoke(any(), any(), any(), any()) } doReturn result }
     }
 
     private val context get() = RuntimeEnvironment.getApplication()
@@ -664,16 +885,19 @@ class OfflineGameViewModelTest {
         timerSeconds: Int = 3,
         enabledRoles: Set<PlayerRole> = emptySet(),
         difficulty: WordDifficulty = WordDifficulty.Any,
+        impostorKind: ImpostorKind = ImpostorKind.Clue,
+        tellImpostors: Boolean = false,
     ) = OfflineGameIntent.Initialize(
         players = players,
         categories = setOf(Categories.ANIMALS),
         mode = mode,
         impostors = impostors,
         discussionTimerSeconds = timerSeconds,
-        impostorsKnowEachOther = false,
-        showNumOfImpostors = false,
+        impostorsKnowEachOther = tellImpostors,
+        showNumOfImpostors = tellImpostors,
         enabledRoles = enabledRoles,
         difficulty = difficulty,
+        impostorKind = impostorKind,
     )
 
     private fun init(

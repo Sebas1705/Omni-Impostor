@@ -51,7 +51,12 @@ Replication notes:
 4. A new setting needs a field in `GamePreferences.proto`, a default in `GameDefaultsMigration` and a fallback in
    `GameMapper` for stores written before it existed (`difficulty` reads as `Any` there).
 5. Word difficulty (`WordDifficulty`: Any, Easy 1, Normal 1-2, Hard 2-3) is chosen in the Mode setup. The card counts
-   the words with `ReadDifficultyPoolUseCase` and is only shown when every word of the selected categories is rated.
+   the words with `ReadWordPoolUseCase` and is only shown when every word of the selected categories is rated.
+6. Impostor kind (`ImpostorKind`: Clue, SimilarWord) is chosen in the Mode setup and stored as `impostor_kind`. The
+   selector is only shown when at least 20 words of the selected categories have a similar word (`WordPool`), and
+   Similar Word needs 4 players. While it is shown, the switches it replaces (know each other, number of impostors) are
+   hidden for Similar Word; their stored values are kept. `ObserveImpostorKindUseCase` gives the kind the next round will
+   really use, for the home summary and to hide the impostor help setting.
 
 ## Flow 4: Opendb Trivia Fetch
 
@@ -81,8 +86,8 @@ Replication notes:
 2. Fire analytics from ViewModel side effects, not composables.
 3. Avoid blocking UI work with analytics dispatch.
 4. `game_end` (`LogGameEndUseCase`, sent by `OfflineGameViewModel` when a round reaches its result) carries
-   `difficulty` (the one really played), `winner` and `rounds` (votes held). Enum names and numbers only: never player
-   names or words.
+   `difficulty` and `impostor_kind` (the ones really played), `winner` and `rounds` (votes held). Enum names and numbers
+   only: never player names or words.
 
 ## Flow 6: Default Words Load (concept map assets -> in-memory words)
 
@@ -103,8 +108,8 @@ Replication notes:
    Couchbase word collections only exist to delete what older versions saved.
 2. Compile lazily per language and category and cache the result; a game only pays for the categories picked.
 3. Keep the stats query path (`findByCategories` with no categories) rare: it compiles every category.
-4. `similar` links of the map are not clues: they only fill `WordJson.similar` (spec section 20), which the app does not
-   read further than the compiler yet.
+4. `similar` links of the map are not clues: they only fill `WordJson.similar` (spec section 20), which travels through
+   `WordDoc` and `WordModel` to the Similar Word mode.
 
 ## Flow 7: Debug Diagnostics Console (Data/Quality/Performance/Device/History)
 
@@ -147,6 +152,9 @@ Replication notes:
 5. `SearchWordsUseCase` applies the difficulty after the categories, over distinct concepts. `DifficultyPool.resolve`
    gives `Any` (and the case is logged) while some word of the selection is unrated, or when fewer than 20 words would
    remain; the setup screen uses the same class, so a stored choice never acts while its control is hidden.
+6. The impostor kind is resolved first (`WordPool.resolveKind`: enough words with a similar word and 4 or more players,
+   otherwise Clue, logged). Similar Word only draws words with a similar word, and the difficulty minimum is then counted
+   over those words.
 
 ## Flow 9: Offline Round Runtime (Reveal -> Discussion -> Result)
 
@@ -164,6 +172,11 @@ Replication notes:
 4. End round when all impostors are voted out, impostors force win, tie condition is met, or impostors guess the word.
 5. Optional special roles (`PlayerRole.specials`: Blank, Jester, Detective) are chosen in the Mode setup, persisted in `GamePreferences.proto` (`enabled_roles`) and dealt by `RoleAssignment.assign`; Blank needs 2+ impostors, Jester and Detective need 5+ players, and at least two plain civilians always remain.
 6. Voting out the Jester ends the round at once (`OfflineWinner.Jester`); only the Jester scores, and only their streak grows.
+7. Similar Word rounds pick one similar word at start. Civilians and plain impostors must not be told apart before the
+   result: the reveal card is built from `RevealCardData` (`RevealFace.SharedWord` for both, only the text differs), vote
+   feedback never names the role, there is no word guess, no know-each-other or impostor count, and debug role labels are
+   off. Blank, Jester and Detective keep their own cards. The result shows both words and there is no clue rating step.
+   Anything new on the reveal, discussion or hand-off screens has to keep this.
 
 ## Flow 10: Offline Ranking Collection
 

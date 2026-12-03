@@ -2,6 +2,7 @@ package es.sebas1705.offlinegame.viewmodel
 
 import es.sebas1705.common.mvi.MVIBaseIntent
 import es.sebas1705.models.Categories
+import es.sebas1705.models.ImpostorKind
 import es.sebas1705.models.Modes
 import es.sebas1705.models.PlayerRole
 import es.sebas1705.models.WordDifficulty
@@ -17,6 +18,7 @@ sealed interface OfflineGameIntent : MVIBaseIntent {
         val showNumOfImpostors: Boolean,
         val enabledRoles: Set<PlayerRole> = emptySet(),
         val difficulty: WordDifficulty = WordDifficulty.Any,
+        val impostorKind: ImpostorKind = ImpostorKind.Clue,
     ) : OfflineGameIntent
 
     data object MarkRevealDone : OfflineGameIntent

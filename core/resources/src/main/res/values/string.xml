@@ -404,4 +404,16 @@
     <string name="core_resources_debug_blank">DEBUG: Blank Impostor</string>
     <string name="core_resources_debug_jester">DEBUG: Jester</string>
     <string name="core_resources_debug_detective">DEBUG: Detective</string>
+    <string name="core_resources_game_mode_impostor_kind">Impostor type</string>
+    <string name="core_resources_game_mode_impostor_kind_clue">Clue</string>
+    <string name="core_resources_game_mode_impostor_kind_similar">Similar Word</string>
+    <string name="core_resources_game_mode_impostor_kind_clue_desc">Impostors know who they are and get a clue about the word.</string>
+    <string name="core_resources_game_mode_impostor_kind_similar_desc">Everyone gets a word. Impostors get a similar one and are not told they are impostors. Impostor help, accomplices and the impostor count are not used, and nobody can guess the word.</string>
+    <string name="core_resources_game_mode_impostor_kind_words">Words with a similar word in your categories: %1$d</string>
+    <string name="core_resources_game_mode_impostor_kind_needs_players">Similar Word needs %1$d or more players.</string>
+    <string name="core_resources_role_your_word">Your word</string>
+    <string name="core_resources_swipe_card_word">Swipe the card up to see your word.</string>
+    <string name="core_resources_all_revealed_body_word">All players have seen their card. The debate can begin.</string>
+    <string name="core_resources_result_civilian_word_label">The civilians\' word was</string>
+    <string name="core_resources_result_impostor_word_label">The impostors\' word was</string>
 </resources>

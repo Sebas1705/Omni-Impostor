@@ -1,6 +1,7 @@
 package es.sebas1705.offlinegame.viewmodel
 
 import es.sebas1705.common.mvi.MVIBaseState
+import es.sebas1705.models.ImpostorKind
 import es.sebas1705.models.PlayerRole
 import es.sebas1705.models.WordDifficulty
 import es.sebas1705.models.WordModel
@@ -23,6 +24,10 @@ data class OfflineGameState(
     val wordEntry: WordModel? = null,
     /** Difficulty the word was picked with: [WordDifficulty.Any] when the chosen one could not be used. */
     val difficulty: WordDifficulty = WordDifficulty.Any,
+    /** Impostor kind of this round: [ImpostorKind.Clue] when the chosen one could not be used. */
+    val impostorKind: ImpostorKind = ImpostorKind.Clue,
+    /** The word the impostors get in [ImpostorKind.SimilarWord]; null otherwise. */
+    val similarWord: String? = null,
     val correctVotes: Int = 0,
     val incorrectVotes: Int = 0,
     val guessFeedback: String? = null,
@@ -40,6 +45,13 @@ data class OfflineGameState(
         get() = roles.filterValues { it.isImpostorTeam }.keys
 
     fun roleOf(playerIndex: Int): PlayerRole = roles[playerIndex] ?: PlayerRole.Civilian
+
+    /**
+     * True when impostors know what they are: they read clues, may know each other, may guess the word and their clues
+     * can be rated. While false, nothing before the result may tell an impostor from a civilian.
+     */
+    val impostorsKnowTheirRole: Boolean
+        get() = impostorKind == ImpostorKind.Clue
 
     val hasMoreRevealPlayers: Boolean
         get() = currentRevealIndex < players.lastIndex

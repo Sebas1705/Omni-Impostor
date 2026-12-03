@@ -2,6 +2,7 @@ package es.sebas1705.common
 
 import es.sebas1705.common.mvi.MVIBaseState
 import es.sebas1705.models.Categories
+import es.sebas1705.models.ImpostorKind
 import es.sebas1705.models.Modes
 import es.sebas1705.models.PlayerRole
 import es.sebas1705.models.WordDifficulty
@@ -21,5 +22,9 @@ data class FaceState(
     val showNumOfImpostors: Boolean = false,
     val enabledRoles: Set<PlayerRole> = emptySet(),
     val difficulty: WordDifficulty = WordDifficulty.Any,
+    /** The stored impostor kind, which a round or the mode setup may not be able to use. */
+    val impostorKind: ImpostorKind = ImpostorKind.Clue,
+    /** The impostor kind a game started now would play. */
+    val activeImpostorKind: ImpostorKind = ImpostorKind.Clue,
     val errorMessage: String? = null
 ) : MVIBaseState

@@ -195,14 +195,18 @@ internal fun ResultWinnerCard(
     }
 }
 
-/** Secret word as the hero element, followed by the impostors (chips) or a hidden notice. */
+/**
+ * Secret word as the hero element (with the impostors' similar word, if they had one), followed by the impostors
+ * (chips) or a hidden notice.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ResultDetailsCard(
     word: String,
     impostorNames: List<String>,
     showImpostors: Boolean,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    impostorWord: String? = null
 ) {
     val spacing = AppDimens.spacing
     AppCard(modifier = modifier.fillMaxWidth()) {
@@ -222,7 +226,10 @@ internal fun ResultDetailsCard(
                     modifier = Modifier.size(18.dp)
                 )
                 Text(
-                    text = stringResource(R.string.core_resources_phase2_result_word_label),
+                    text = stringResource(
+                        if (impostorWord == null) R.string.core_resources_phase2_result_word_label
+                        else R.string.core_resources_result_civilian_word_label
+                    ),
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -233,6 +240,20 @@ internal fun ResultDetailsCard(
                 color = MaterialTheme.colorScheme.primary,
                 textAlign = TextAlign.Center
             )
+            if (impostorWord != null) {
+                Text(
+                    text = stringResource(R.string.core_resources_result_impostor_word_label),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = spacing.sm)
+                )
+                Text(
+                    text = impostorWord,
+                    style = MaterialTheme.typography.headlineMedium.makeTitle(),
+                    color = MaterialTheme.colorScheme.error,
+                    textAlign = TextAlign.Center
+                )
+            }
         }
         HorizontalDivider(modifier = Modifier.padding(vertical = spacing.xs))
         Text(
@@ -437,6 +458,16 @@ private fun ResultDetailsPreview() {
                 mapOf(0 to PlayerRole.Impostor, 1 to PlayerRole.Jester, 2 to PlayerRole.Civilian, 3 to PlayerRole.Detective),
                 showImpostorsInResult = true
             )
+        }
+    }
+}
+
+@UiModePreviews
+@Composable
+private fun SimilarWordDetailsPreview() {
+    AppTheme {
+        Box(modifier = Modifier.padding(16.dp)) {
+            ResultDetailsCard("Tiger", listOf("Ana"), showImpostors = true, impostorWord = "Lion")
         }
     }
 }

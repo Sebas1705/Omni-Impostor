@@ -54,7 +54,8 @@ class WordRepository @Inject constructor(
         category = category,
         conceptId = conceptId,
         reveal = reveal,
-        difficulty = difficulty
+        difficulty = difficulty,
+        similar = similar
     )
 
     /** The compiler over the concept map, reading the map on first use; a failed read is not remembered. */

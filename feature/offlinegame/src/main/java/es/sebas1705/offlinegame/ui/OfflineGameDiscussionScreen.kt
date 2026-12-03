@@ -58,6 +58,8 @@ internal fun OfflineGameDiscussionScreen(
     var guessValue by rememberSaveable { mutableStateOf("") }
     val haptic = LocalHapticFeedback.current
     val spacing = AppDimens.spacing
+    // Debug builds name roles, but never in a game where the players holding the phone may not know their own.
+    val showDebugRoles = BuildConfig.DEBUG && uiState.impostorsKnowTheirRole
 
     LaunchedEffect(secondsLeft) {
         if (secondsLeft == 30 || secondsLeft == 10) {
@@ -96,7 +98,7 @@ internal fun OfflineGameDiscussionScreen(
                     DiscussionSessionChips(
                         totalPlayers = uiState.players.size,
                         alivePlayers = uiState.alivePlayerIndexes.size,
-                        impostorCount = uiState.impostorPlayerIndexes.size
+                        impostorCount = uiState.visibleImpostorCount()
                     )
                     DiscussionStartPlayerHeader(
                         speakerName = uiState.players.getOrElse(uiState.currentSpeakerIndex) {
@@ -106,16 +108,18 @@ internal fun OfflineGameDiscussionScreen(
                     if (!uiState.guessFeedback.isNullOrBlank()) {
                         DiscussionFeedbackCard(uiState.guessFeedback)
                     }
-                    GuessWordInput(
-                        value = guessValue,
-                        onValueChange = { guessValue = it },
-                        enabled = enabledAnswer
-                    )
-                    GuessWordButton(
-                        onClick = { onGuess(guessValue) },
-                        enabled = enabledAnswer
-                    )
-                    if (BuildConfig.DEBUG) {
+                    if (uiState.impostorsKnowTheirRole) {
+                        GuessWordInput(
+                            value = guessValue,
+                            onValueChange = { guessValue = it },
+                            enabled = enabledAnswer
+                        )
+                        GuessWordButton(
+                            onClick = { onGuess(guessValue) },
+                            enabled = enabledAnswer
+                        )
+                    }
+                    if (showDebugRoles) {
                         DebugVotesSummary(
                             correctVotes = uiState.correctVotes,
                             incorrectVotes = uiState.incorrectVotes
@@ -145,7 +149,7 @@ internal fun OfflineGameDiscussionScreen(
                             index = index,
                             playerName = playerName,
                             isAlive = index in uiState.alivePlayerIndexes,
-                            role = uiState.roleOf(index),
+                            debugRole = uiState.roleOf(index).takeIf { showDebugRoles },
                             onVotePlayer = onVotePlayer
                         )
                     }
@@ -165,7 +169,7 @@ internal fun OfflineGameDiscussionScreen(
                     DiscussionSessionChips(
                         totalPlayers = uiState.players.size,
                         alivePlayers = uiState.alivePlayerIndexes.size,
-                        impostorCount = uiState.impostorPlayerIndexes.size
+                        impostorCount = uiState.visibleImpostorCount()
                     )
                 }
                 item(contentType = "contentType1") {
@@ -178,18 +182,20 @@ internal fun OfflineGameDiscussionScreen(
                 if (!uiState.guessFeedback.isNullOrBlank()) {
                     item(contentType = "contentType2") { DiscussionFeedbackCard(uiState.guessFeedback) }
                 }
-                item(contentType = "contentType3") {
-                    GuessWordInput(
-                        value = guessValue,
-                        onValueChange = { guessValue = it },
-                        enabled = enabledAnswer
-                    )
-                }
-                item(contentType = "contentType4") {
-                    GuessWordButton(
-                        onClick = { onGuess(guessValue) },
-                        enabled = enabledAnswer
-                    )
+                if (uiState.impostorsKnowTheirRole) {
+                    item(contentType = "contentType3") {
+                        GuessWordInput(
+                            value = guessValue,
+                            onValueChange = { guessValue = it },
+                            enabled = enabledAnswer
+                        )
+                    }
+                    item(contentType = "contentType4") {
+                        GuessWordButton(
+                            onClick = { onGuess(guessValue) },
+                            enabled = enabledAnswer
+                        )
+                    }
                 }
                 item(contentType = "contentType5") { VoteSectionHeader() }
                 itemsIndexed(
@@ -201,11 +207,11 @@ internal fun OfflineGameDiscussionScreen(
                         index = index,
                         playerName = playerName,
                         isAlive = index in uiState.alivePlayerIndexes,
-                        role = uiState.roleOf(index),
+                        debugRole = uiState.roleOf(index).takeIf { showDebugRoles },
                         onVotePlayer = onVotePlayer
                     )
                 }
-                if (BuildConfig.DEBUG) {
+                if (showDebugRoles) {
                     item(contentType = "contentType7") {
                         DebugVotesSummary(
                             correctVotes = uiState.correctVotes,
@@ -217,3 +223,7 @@ internal fun OfflineGameDiscussionScreen(
         }
     }
 }
+
+/** The impostor count of the chips; not shown in a Similar Word game, where it does not apply. */
+private fun OfflineGameState.visibleImpostorCount(): Int? =
+    impostorPlayerIndexes.size.takeIf { impostorsKnowTheirRole }

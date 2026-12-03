@@ -6,18 +6,23 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import es.sebas1705.common.FaceState
 import es.sebas1705.common.mvi.MVIBaseViewModel
 import es.sebas1705.common.utlis.extensions.types.logW
+import es.sebas1705.game.settings.ObserveImpostorKindUseCase
 import es.sebas1705.game.settings.ReadGameUseCase
 import es.sebas1705.models.Categories
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableMap
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import javax.inject.Inject
 
 @HiltViewModel
 class FaceViewModel @Inject constructor(
     @ApplicationContext context: Context,
     private val readGameUseCase: ReadGameUseCase,
+    private val observeImpostorKindUseCase: ObserveImpostorKindUseCase,
 ) : MVIBaseViewModel<FaceState, FaceIntent>(context) {
+
+    private var impostorKindJob: Job? = null
 
     override fun initState(): FaceState = FaceState()
 
@@ -29,8 +34,21 @@ class FaceViewModel @Inject constructor(
 
     override fun intentHandler(intent: FaceIntent) =
         when (intent) {
-            FaceIntent.Load -> load()
+            FaceIntent.Load -> {
+                observeImpostorKind()
+                load()
+            }
         }
+
+    // Apart from the load: counting the words may take a moment and must not hold the setup back.
+    private fun observeImpostorKind() {
+        impostorKindJob?.cancel()
+        impostorKindJob = execute(Dispatchers.IO) {
+            runCatching {
+                observeImpostorKindUseCase().collect { kind -> updateUi { it.copy(activeImpostorKind = kind) } }
+            }.onFailure { logW("observeImpostorKind failed: ${it.message}") }
+        }
+    }
 
     private fun load() = execute(Dispatchers.IO) {
         runCatching {
@@ -50,6 +68,7 @@ class FaceViewModel @Inject constructor(
                         showNumOfImpostors = game.showNumOfImpostors,
                         enabledRoles = game.enabledRoles,
                         difficulty = game.difficulty,
+                        impostorKind = game.impostorKind,
                         errorMessage = null,
                     )
                 }

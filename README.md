@@ -1,6 +1,6 @@
 # Omni-Impostor
 
-A **digital party game for groups** built with Kotlin and Jetpack Compose. Players are secretly assigned a word — most share the same word, but one or more are *impostors* assigned a different one. The group debates, votes, and tries to identify the impostor before time runs out.
+A **digital party game for groups** built with Kotlin and Jetpack Compose. Players are secretly assigned a role: most share the same word, but one or more are *impostors* who only get a clue (or, in the Similar Word mode, a word of the same family). The group debates, votes, and tries to identify the impostor before time runs out.
 
 Built on **multi-module Clean Architecture** with Firebase, Hilt, and Material Design 3.
 
@@ -22,6 +22,7 @@ Built on **multi-module Clean Architecture** with Firebase, Hilt, and Material D
 | Offline party game | Pass-the-phone play with a local word bank (ES/EN) |
 | Special roles (optional) | Blank impostor, Jester and Detective, each switched on in the game setup (off by default) |
 | Word difficulty (once rated) | Any, Easy, Normal or Hard in the game setup. The control appears when every word of the selected categories has a rating; no word is rated yet |
+| Similar Word mode (once linked) | Impostor kind "Similar Word": impostors get a word of the same family and are not told they are impostors. 4 or more players. The control appears when at least 20 words of the selected categories have a similar word; no similar word has been added yet |
 | Animated reveal card | 3D flip reveals each player's secret word privately |
 | Word categories | 44 categories in a local word bank (ES/EN), stored on the device |
 | Ranking system | Local leaderboard with win counts and streaks, stored on the device |
@@ -38,7 +39,7 @@ Built on **multi-module Clean Architecture** with Firebase, Hilt, and Material D
 | UI | Jetpack Compose · Material 3 · Navigation Compose |
 | DI | Hilt |
 | Data | Firebase Auth · Firestore (clue ratings) · Couchbase Lite (words, ranking) · DataStore · Retrofit and Room modules exist but the game does not use them yet |
-| Analytics | Firebase Analytics (including a `game_end` event with enum names and numbers only) · Crashlytics |
+| Analytics | Firebase Analytics (including a `game_end` event with difficulty, winner, rounds and impostor kind: enum names and numbers only) · Crashlytics |
 | Architecture | Multi-module Clean Architecture (`app / core / data / domain / feature`) |
 | Quality | Detekt · LeakCanary · Chucker · GitHub Actions CI |
 

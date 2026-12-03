@@ -40,6 +40,7 @@ class GameDefaultsMigrationTest {
         assertEquals(GameDefaultsMigration.DEFAULT_SHOW_IMPOSTORS_IN_RESULT, written.showImpostorsInResult)
         assertEquals(GameDefaultsMigration.DEFAULT_DISCUSSION_TIMER_SECONDS, written.discussionTimerSeconds)
         assertEquals(GameDefaultsMigration.DEFAULT_DIFFICULTY, written.difficulty)
+        assertEquals(GameDefaultsMigration.DEFAULT_IMPOSTOR_KIND, written.impostorKind)
     }
 
     @Test
@@ -130,7 +131,7 @@ class GameDefaultsMigrationTest {
         dataSource.saveMode(
             mode = "Classic", impostors = 1, showImpostorsInResult = true, discussionTimerSeconds = 60,
             impostorsKnowEachOther = false, showNumOfImpostors = false, enabledRoles = emptyList(),
-            difficulty = "Hard"
+            difficulty = "Hard", impostorKind = "SimilarWord"
         )
         assertEquals("Hard", dataSource.getGameData().first().difficulty)
 
@@ -140,6 +141,51 @@ class GameDefaultsMigrationTest {
 
         dataSource.saveGameData(dataSource.getGameData().first().copy(difficulty = "Easy"))
         assertEquals("Easy", dataSource.getGameData().first().difficulty)
+    }
+
+    @Test
+    fun `a setup stored before the impostor kind keeps every value and plays with clues`() = runBlocking {
+        val file = File(tmp.root, "game.pb")
+        // What a version with difficulty but without impostor kinds left on disk.
+        val stored = GamePreferences.newBuilder()
+            .setDefaultSet(true)
+            .addAllSelectedCategories(listOf("ANIMALS"))
+            .addAllPlayers(listOf("Ana", "Luis", "Eva", "Dani"))
+            .setMode("Classic")
+            .setImpostors(1)
+            .setDiscussionTimerSeconds(120)
+            .setImpostorsKnowEachOther(true)
+            .addAllEnabledRoles(listOf("Jester"))
+            .setDifficulty("Hard")
+            .build()
+        file.outputStream().use { stored.writeTo(it) }
+
+        withStore(file) { store ->
+            val read = GamePreferencesDataSource(store).getGameData().first()
+
+            assertEquals(stored, store.data.first())
+            assertEquals("", read.impostorKind)
+            assertEquals("Hard", read.difficulty)
+            assertEquals(listOf("Jester"), read.enabledRoles)
+            assertTrue(read.impostorsKnowEachOther)
+        }
+    }
+
+    @Test
+    fun `the impostor kind is saved with the mode and kept when other parts of the setup change`() = runBlocking {
+        val dataSource = GamePreferencesDataSource(InMemoryStore(GamePreferences.getDefaultInstance()))
+
+        dataSource.saveMode(
+            mode = "Classic", impostors = 1, showImpostorsInResult = true, discussionTimerSeconds = 60,
+            impostorsKnowEachOther = true, showNumOfImpostors = true, enabledRoles = emptyList(),
+            difficulty = "Any", impostorKind = "SimilarWord"
+        )
+        dataSource.savePlayers(listOf("Solo"))
+        dataSource.saveSelectedCategories(listOf("ANIMALS"))
+        assertEquals("SimilarWord", dataSource.getGameData().first().impostorKind)
+
+        dataSource.saveGameData(dataSource.getGameData().first().copy(impostorKind = "Clue"))
+        assertEquals("Clue", dataSource.getGameData().first().impostorKind)
     }
 
     private class InMemoryStore(initial: GamePreferences) : DataStore<GamePreferences> {

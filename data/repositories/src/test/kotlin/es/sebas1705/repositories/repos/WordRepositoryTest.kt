@@ -6,6 +6,7 @@ import es.sebas1705.files.datasource.WordFileDataSource
 import es.sebas1705.files.graph.Concept
 import es.sebas1705.files.graph.ConceptHint
 import es.sebas1705.files.graph.ConceptLabel
+import es.sebas1705.files.graph.ConceptLink
 import es.sebas1705.files.graph.ConceptMap
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -85,6 +86,17 @@ class WordRepositoryTest {
         val levels = repository.findByCategories("es", setOf("animals")).associate { it.word to it.difficulty }
 
         assertEquals(mapOf("León" to null, "Tigre" to 2), levels)
+    }
+
+    @Test
+    fun `similar links reach the words of both ends and other words have none`() = runTest {
+        val tiger = concept("tiger", "Tigre", "Tiger", "animals")
+        val link = ConceptLink(from = "lion", to = "tiger", type = "similar", w = 5)
+        whenever(files.readConceptMap()).thenReturn(ConceptMap(map.concepts + tiger, listOf(link)))
+
+        val similar = repository.findByCategories("es", setOf("animals", "music")).associate { it.word to it.similar }
+
+        assertEquals(mapOf("León" to listOf("Tigre"), "Tigre" to listOf("León"), "Guitarra" to emptyList()), similar)
     }
 
     @Test

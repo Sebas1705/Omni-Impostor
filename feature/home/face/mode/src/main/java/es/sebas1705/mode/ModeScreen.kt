@@ -38,7 +38,7 @@ fun ModeScreen(
         wordPool = uiState.wordPool.takeIf { uiState.poolCategories == categories },
         onSave = {
                 selectedMode, selectedImpostors, selectedShowImpostorsInResult, selectedTimer,
-                selectedKnow, selectedShowNumOfImpostors, selectedRoles, selectedDifficulty ->
+                selectedKnow, selectedShowNumOfImpostors, selectedRoles, selectedDifficulty, selectedImpostorKind ->
             modeViewModel.eventHandler(
                 ModeIntent.Save(
                     mode = selectedMode,
@@ -48,7 +48,8 @@ fun ModeScreen(
                     impostorsKnowEachOther = selectedKnow,
                     showNumOfImpostors = selectedShowNumOfImpostors,
                     enabledRoles = selectedRoles,
-                    difficulty = selectedDifficulty
+                    difficulty = selectedDifficulty,
+                    impostorKind = selectedImpostorKind
                 )
             )
             onBack()
