@@ -380,6 +380,14 @@
     <string name="core_resources_game_mode_role_detective_desc">Le dicen dos jugadores: uno de ellos es impostor.</string>
     <string name="core_resources_game_mode_role_needs_impostors">Requiere 2 o más impostores.</string>
     <string name="core_resources_game_mode_role_needs_players">Requiere 5 o más jugadores.</string>
+    <string name="core_resources_game_mode_difficulty">Dificultad de las palabras</string>
+    <string name="core_resources_game_mode_difficulty_hint">Fácil: palabras cotidianas. Normal: cotidianas y menos comunes. Difícil: menos comunes y especializadas. Cualquiera: todas.</string>
+    <string name="core_resources_game_mode_difficulty_any">Cualquiera</string>
+    <string name="core_resources_game_mode_difficulty_easy">Fácil</string>
+    <string name="core_resources_game_mode_difficulty_normal">Normal</string>
+    <string name="core_resources_game_mode_difficulty_hard">Difícil</string>
+    <string name="core_resources_game_mode_difficulty_words">Palabras disponibles en tus categorías: %1$d</string>
+    <string name="core_resources_game_mode_difficulty_too_few">Hay menos de %1$d palabras: la ronda usará cualquier dificultad.</string>
     <string name="core_resources_role_blank">Eres impostor en blanco</string>
     <string name="core_resources_role_jester">Eres el bufón</string>
     <string name="core_resources_role_detective">Eres el detective</string>

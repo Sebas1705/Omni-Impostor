@@ -1,16 +1,19 @@
 package es.sebas1705.offlinegame.viewmodel
 
 import android.content.res.Configuration
+import es.sebas1705.analytics.LogGameEndUseCase
 import es.sebas1705.core.resources.R
 import es.sebas1705.core.resources.Sounds
 import es.sebas1705.domain.managers.MediaPlayerManager
 import es.sebas1705.domain.managers.SoundPoolManager
 import es.sebas1705.game.words.SearchWordsUseCase
 import es.sebas1705.game.words.SubmitClueRatingsUseCase
+import es.sebas1705.game.words.WordSearchResult
 import es.sebas1705.models.Categories
 import es.sebas1705.models.ClueRating
 import es.sebas1705.models.Modes
 import es.sebas1705.models.PlayerRole
+import es.sebas1705.models.WordDifficulty
 import es.sebas1705.models.WordModel
 import es.sebas1705.offlinegame.models.OfflineGameStep
 import es.sebas1705.offlinegame.models.OfflineWinner
@@ -45,7 +48,9 @@ import org.mockito.kotlin.stub
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyBlocking
+import org.mockito.kotlin.never
 import org.mockito.kotlin.verifyNoInteractions
+import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
@@ -68,6 +73,7 @@ class OfflineGameViewModelTest {
     private val searchWords: SearchWordsUseCase = mock()
     private val recordMatch: RecordOfflineMatchResultUseCase = mock()
     private val submitRatings: SubmitClueRatingsUseCase = mock()
+    private val logGameEnd: LogGameEndUseCase = mock()
     private val mediaPlayer: MediaPlayerManager = mock()
     private val soundPool: SoundPoolManager = mock()
 
@@ -85,7 +91,7 @@ class OfflineGameViewModelTest {
     @Before
     fun setUp() {
         Dispatchers.setMain(StandardTestDispatcher(scheduler))
-        searchWords.stub { onBlocking { invoke(any()) } doReturn listOf(word) }
+        givenSearch(WordSearchResult(listOf(word)))
         submitRatings.stub { onBlocking { invoke(any()) } doReturn true }
         vm = newViewModel()
     }
@@ -329,7 +335,7 @@ class OfflineGameViewModelTest {
 
     @Test
     fun `no words available shows an error and does not start`() {
-        searchWords.stub { onBlocking { invoke(any()) } doReturn emptyList() }
+        givenSearch(WordSearchResult())
 
         send(initialize(names))
         awaitUntil { it.errorMessage != null }
@@ -560,7 +566,79 @@ class OfflineGameViewModelTest {
 
     // endregion
 
+    // region difficulty and analytics
+
+    @Test
+    fun `the word is searched with the chosen difficulty`() {
+        givenSearch(WordSearchResult(listOf(word), WordDifficulty.Hard))
+
+        send(initialize(names, difficulty = WordDifficulty.Hard))
+        awaitUntil { it.wordEntry != null }
+
+        verifyBlocking(searchWords) { invoke(eq(setOf(Categories.ANIMALS)), eq(WordDifficulty.Hard)) }
+        assertEquals(WordDifficulty.Hard, state.difficulty)
+    }
+
+    @Test
+    fun `the end of a game is logged once with the difficulty really played and the votes held`() {
+        // The search fell back: the event must not credit the word to the level that was asked for.
+        givenSearch(WordSearchResult(listOf(word), WordDifficulty.Any))
+        send(initialize(names, difficulty = WordDifficulty.Easy))
+        awaitUntil { it.wordEntry != null }
+        repeat(names.size) {
+            send(OfflineGameIntent.MarkRevealDone)
+            send(OfflineGameIntent.NextRevealPlayer)
+        }
+        val civilian = (state.alivePlayerIndexes - state.impostorPlayerIndexes).first()
+        send(OfflineGameIntent.VotePlayer(civilian))
+        verifyNoInteractions(logGameEnd)
+
+        val impostor = state.impostorPlayerIndexes.single()
+        send(OfflineGameIntent.VotePlayer(impostor))
+        send(OfflineGameIntent.VotePlayer(impostor))
+
+        verify(logGameEnd, times(1)).invoke(WordDifficulty.Any, OfflineWinner.Civilians, 2)
+    }
+
+    @Test
+    fun `a game won by guessing the word is logged with the votes held before it`() {
+        givenSearch(WordSearchResult(listOf(word), WordDifficulty.Normal))
+        startDiscussion()
+
+        send(OfflineGameIntent.SubmitGuess("arbol"))
+        send(OfflineGameIntent.SubmitGuess("arbol"))
+
+        verify(logGameEnd, times(1)).invoke(WordDifficulty.Normal, OfflineWinner.Impostors, 0)
+    }
+
+    @Test
+    fun `a failing analytics call does not stop the result or the ranking`() {
+        whenever(logGameEnd.invoke(any(), any(), any())).thenThrow(IllegalStateException("no analytics"))
+        startDiscussion()
+
+        send(OfflineGameIntent.SubmitGuess("arbol"))
+
+        assertEquals(OfflineGameStep.Result, state.step)
+        verifyBlocking(recordMatch, times(1)) { invoke(any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `a game that never starts is not logged`() {
+        givenSearch(WordSearchResult())
+
+        send(initialize(names))
+        awaitUntil { it.errorMessage != null }
+
+        verify(logGameEnd, never()).invoke(any(), any(), any())
+    }
+
+    // endregion
+
     // region helpers
+
+    private fun givenSearch(result: WordSearchResult) {
+        searchWords.stub { onBlocking { invoke(any(), any()) } doReturn result }
+    }
 
     private val context get() = RuntimeEnvironment.getApplication()
 
@@ -569,6 +647,7 @@ class OfflineGameViewModelTest {
         searchWordsUseCase = searchWords,
         recordOfflineMatchResultUseCase = recordMatch,
         submitClueRatingsUseCase = submitRatings,
+        logGameEndUseCase = logGameEnd,
         mediaPlayerManager = mediaPlayer,
         soundPoolManager = soundPool,
         ioDispatcher = StandardTestDispatcher(scheduler),
@@ -584,6 +663,7 @@ class OfflineGameViewModelTest {
         impostors: Int = 1,
         timerSeconds: Int = 3,
         enabledRoles: Set<PlayerRole> = emptySet(),
+        difficulty: WordDifficulty = WordDifficulty.Any,
     ) = OfflineGameIntent.Initialize(
         players = players,
         categories = setOf(Categories.ANIMALS),
@@ -593,6 +673,7 @@ class OfflineGameViewModelTest {
         impostorsKnowEachOther = false,
         showNumOfImpostors = false,
         enabledRoles = enabledRoles,
+        difficulty = difficulty,
     )
 
     private fun init(

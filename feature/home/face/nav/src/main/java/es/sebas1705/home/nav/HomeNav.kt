@@ -28,8 +28,9 @@ fun HomeNav(
         discussionTimerSeconds: Int,
         impostorsKnowEachOther: Boolean,
         showNumOfImpostors: Boolean,
-        enabledRoles: List<String>
-    ) -> Unit = { _, _, _, _, _, _, _, _, _ -> },
+        enabledRoles: List<String>,
+        difficulty: String
+    ) -> Unit = { _, _, _, _, _, _, _, _, _, _ -> },
 ) {
     val backStack = rememberNavBackStack(HomeGraph.FaceScreen)
 

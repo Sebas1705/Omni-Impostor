@@ -78,6 +78,16 @@ class WordRepositoryTest {
     }
 
     @Test
+    fun `the difficulty of a concept reaches its words and unrated ones have none`() = runTest {
+        val rated = concept("tiger", "Tigre", "Tiger", "animals").copy(difficulty = 2)
+        whenever(files.readConceptMap()).thenReturn(ConceptMap(map.concepts + rated, emptyList()))
+
+        val levels = repository.findByCategories("es", setOf("animals")).associate { it.word to it.difficulty }
+
+        assertEquals(mapOf("León" to null, "Tigre" to 2), levels)
+    }
+
+    @Test
     fun `the map is compiled once`() = runTest {
         whenever(files.readConceptMap()).thenReturn(map)
 

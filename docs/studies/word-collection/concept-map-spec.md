@@ -398,3 +398,7 @@ Review flow:
 
 Later corrections use `edit.mjs difficulty <id> <1|2|3|none>`. Once every concept is rated, CI can require it with
 `compile.mjs --require-difficulty`; until then unrated concepts are allowed and the game treats them as before.
+
+In the game the difficulty setting is offered, and applied, only when every word of the selected categories (in the
+current language) has a level; with any of them unrated it stays hidden and every word is played. With fewer than 20
+words at the chosen level the round also uses every word, and the setup screen says so.

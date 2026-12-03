@@ -30,7 +30,8 @@ interface AppGraph: NavKey{
         val discussionTimerSeconds: Int,
         val impostorsKnowEachOther: Boolean,
         val showNumOfImpostors: Boolean,
-        val enabledRoles: List<String> = emptyList()
+        val enabledRoles: List<String> = emptyList(),
+        val difficulty: String = "Any"
     ) : AppGraph
 
 

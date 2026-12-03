@@ -5,6 +5,7 @@ package es.sebas1705.offlinegame.viewmodel
 import android.content.Context
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import es.sebas1705.analytics.LogGameEndUseCase
 import es.sebas1705.common.BuildConfig
 import es.sebas1705.common.mvi.MVIBaseViewModel
 import es.sebas1705.common.utlis.extensions.types.logD
@@ -42,6 +43,7 @@ class OfflineGameViewModel internal constructor(
     private val searchWordsUseCase: SearchWordsUseCase,
     private val recordOfflineMatchResultUseCase: RecordOfflineMatchResultUseCase,
     private val submitClueRatingsUseCase: SubmitClueRatingsUseCase,
+    private val logGameEndUseCase: LogGameEndUseCase,
     private val mediaPlayerManager: MediaPlayerManager,
     private val soundPoolManager: SoundPoolManager,
     // Background work (word search, ranking and rating writes). Injectable so tests can run it on
@@ -55,6 +57,7 @@ class OfflineGameViewModel internal constructor(
         searchWordsUseCase: SearchWordsUseCase,
         recordOfflineMatchResultUseCase: RecordOfflineMatchResultUseCase,
         submitClueRatingsUseCase: SubmitClueRatingsUseCase,
+        logGameEndUseCase: LogGameEndUseCase,
         mediaPlayerManager: MediaPlayerManager,
         soundPoolManager: SoundPoolManager,
     ) : this(
@@ -62,6 +65,7 @@ class OfflineGameViewModel internal constructor(
         searchWordsUseCase,
         recordOfflineMatchResultUseCase,
         submitClueRatingsUseCase,
+        logGameEndUseCase,
         mediaPlayerManager,
         soundPoolManager,
         Dispatchers.IO,
@@ -108,7 +112,7 @@ class OfflineGameViewModel internal constructor(
             .onFailure { logW("audio switch failed: ${it.message}") }
         logI(
             "initialize start playersRaw=${intent.players.size} categories=${intent.categories.size} " +
-                "mode=${intent.mode} impostorsRequested=${intent.impostors}"
+                "mode=${intent.mode} impostorsRequested=${intent.impostors} difficulty=${intent.difficulty}"
         )
         val players = intent.players
             .map { it.trim() }
@@ -132,8 +136,9 @@ class OfflineGameViewModel internal constructor(
             it.copy(isLoading = true, errorMessage = null)
         }
 
-        val words = searchWordsUseCase(intent.categories)
-        logD("initialize wordsFound=${words.size}")
+        val search = searchWordsUseCase(intent.categories, intent.difficulty)
+        val words = search.words
+        logD("initialize wordsFound=${words.size} difficulty=${search.difficulty}")
         if (words.isEmpty()) {
             logW("initialize aborted reason=no_words")
             updateUi {
@@ -182,6 +187,7 @@ class OfflineGameViewModel internal constructor(
                 revealedCurrentCard = false,
                 currentSpeakerIndex = startingPlayerIndex,
                 wordEntry = selectedWord.copy(clue = ClueArrangement.arrange(selectedWord.clue, clueIndexes)),
+                difficulty = search.difficulty,
                 correctVotes = 0,
                 incorrectVotes = 0,
                 guessFeedback = null,
@@ -328,7 +334,9 @@ class OfflineGameViewModel internal constructor(
                 .onFailure { logW("sfx $sound failed: ${it.message}") }
         }
         finished?.let { done ->
-            recordRankingForWinner(done, requireNotNull(done.result).winner, votedOutIndex)
+            val winner = requireNotNull(done.result).winner
+            logGameEnd(done, winner)
+            recordRankingForWinner(done, winner, votedOutIndex)
         }
     }
 
@@ -377,6 +385,7 @@ class OfflineGameViewModel internal constructor(
         impostorsWon?.let { done ->
             runCatching { soundPoolManager.play(Sounds.SND_LOSE) }
                 .onFailure { logW("sfx guess-win failed: ${it.message}") }
+            logGameEnd(done, OfflineWinner.Impostors)
             recordRankingForWinner(done, OfflineWinner.Impostors, votedOutIndex = null)
         }
     }
@@ -527,6 +536,13 @@ class OfflineGameViewModel internal constructor(
     private fun normalize(text: String): String {
         val normalized = Normalizer.normalize(text.trim(), Normalizer.Form.NFD)
         return normalized.replace("\\p{InCombiningDiacriticalMarks}+".toRegex(), "").lowercase()
+    }
+
+    // A round is one vote, so a game won by guessing the word before anybody is voted out has none.
+    private fun logGameEnd(state: OfflineGameState, winner: OfflineWinner) {
+        runCatching {
+            logGameEndUseCase(state.difficulty, winner, state.correctVotes + state.incorrectVotes)
+        }.onFailure { logW("logGameEnd failed: ${it.message}") }
     }
 
     // The Jester only scores when they themselves were voted out; on every other result they count as a loser.

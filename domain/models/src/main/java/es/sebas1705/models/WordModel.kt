@@ -9,5 +9,7 @@ data class WordModel(
     val category: Categories,
     /** Concept the word belongs to; entries of one concept in several categories share it. */
     val conceptId: String? = null,
+    /** 1 everyday, 2 less common, 3 niche; null while the word is not rated. */
+    val difficulty: Int? = null,
 )
 

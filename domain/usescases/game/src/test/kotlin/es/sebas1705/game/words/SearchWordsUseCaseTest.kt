@@ -4,6 +4,7 @@ import es.sebas1705.couchbase.documents.WordDoc
 import es.sebas1705.datastore.model.SettingsData
 import es.sebas1705.models.Categories
 import es.sebas1705.models.ClueHelp
+import es.sebas1705.models.WordDifficulty
 import es.sebas1705.repositories.interfaces.IAppSettingsRepository
 import es.sebas1705.repositories.interfaces.IWordRepository
 import kotlinx.coroutines.flow.flowOf
@@ -45,7 +46,10 @@ class SearchWordsUseCaseTest {
             )
         )
 
-        val result = useCase(setOf(Categories.HOME_AND_FURNITURE, Categories.EMOTIONS_AND_FEELINGS, Categories.ANIMALS))
+        val result = useCase(
+            setOf(Categories.HOME_AND_FURNITURE, Categories.EMOTIONS_AND_FEELINGS, Categories.ANIMALS),
+            WordDifficulty.Any
+        ).words
 
         assertEquals(listOf("Hogar", "León"), result.map { it.word })
         assertEquals(listOf("hogar", "leon"), result.map { it.conceptId })
@@ -60,7 +64,10 @@ class SearchWordsUseCaseTest {
             )
         )
 
-        val result = useCase(setOf(Categories.SPACE_AND_ASTRONOMY, Categories.BOARD_GAMES_AND_TABLETOP))
+        val result = useCase(
+            setOf(Categories.SPACE_AND_ASTRONOMY, Categories.BOARD_GAMES_AND_TABLETOP),
+            WordDifficulty.Any
+        ).words
 
         assertEquals(2, result.size)
     }
@@ -74,7 +81,7 @@ class SearchWordsUseCaseTest {
             )
         )
 
-        val result = useCase(setOf(Categories.FOOD_AND_DRINKS, Categories.ADULT_18_PLUS))
+        val result = useCase(setOf(Categories.FOOD_AND_DRINKS, Categories.ADULT_18_PLUS), WordDifficulty.Any).words
 
         assertEquals(2, result.size)
     }

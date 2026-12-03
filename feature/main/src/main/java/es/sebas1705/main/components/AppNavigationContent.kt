@@ -29,6 +29,7 @@ import es.sebas1705.main.AppGraph
 import es.sebas1705.models.Categories
 import es.sebas1705.models.Modes
 import es.sebas1705.models.PlayerRole
+import es.sebas1705.models.WordDifficulty
 import es.sebas1705.offlinegame.OfflineGameScreen
 import es.sebas1705.splash.SplashScreen
 import kotlinx.collections.immutable.toImmutableList
@@ -131,11 +132,14 @@ internal fun AppNavigationContent(
                         appNavLogD("event open_debug_tools")
                         backStack.push(AppGraph.DebugToolsScreen)
                     },
-                    onOpenOfflineGame = { players, categories, modeName, impostors, showImpostorsInResult, discussionTimerSeconds, impostorsKnowEachOther, showNumOfImpostors, enabledRoles ->
+                    onOpenOfflineGame = {
+                            players, categories, modeName, impostors, showImpostorsInResult,
+                            discussionTimerSeconds, impostorsKnowEachOther, showNumOfImpostors, enabledRoles,
+                            difficulty ->
                         appNavLogI(
                             "event open_offline_game players=${players.size} categories=${categories.size} " +
                                 "mode=$modeName impostors=$impostors showImpostorsInResult=$showImpostorsInResult " +
-                                "timer=$discussionTimerSeconds impostorsKnow=$impostorsKnowEachOther"
+                                "timer=$discussionTimerSeconds impostorsKnow=$impostorsKnowEachOther difficulty=$difficulty"
                         )
                         backStack.push(
                             AppGraph.OfflineGameScreen(
@@ -147,7 +151,8 @@ internal fun AppNavigationContent(
                                 discussionTimerSeconds = discussionTimerSeconds,
                                 impostorsKnowEachOther = impostorsKnowEachOther,
                                 showNumOfImpostors = showNumOfImpostors,
-                                enabledRoles = enabledRoles
+                                enabledRoles = enabledRoles,
+                                difficulty = difficulty
                             )
                         )
                     },
@@ -174,6 +179,8 @@ internal fun AppNavigationContent(
                     enabledRoles = route.enabledRoles
                         .mapNotNull { name -> PlayerRole.entries.firstOrNull { it.name == name } }
                         .toSet(),
+                    difficulty = WordDifficulty.entries.firstOrNull { it.name == route.difficulty }
+                        ?: WordDifficulty.Any,
                     onBack = {
                         appNavLogI("event offline_back")
                         backStack.pop()

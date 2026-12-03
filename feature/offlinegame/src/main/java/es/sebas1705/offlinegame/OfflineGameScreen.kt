@@ -37,6 +37,7 @@ import es.sebas1705.core.resources.R
 import es.sebas1705.models.Categories
 import es.sebas1705.models.Modes
 import es.sebas1705.models.PlayerRole
+import es.sebas1705.models.WordDifficulty
 import es.sebas1705.offlinegame.models.OfflineGameStep
 import es.sebas1705.offlinegame.models.screenLogD
 import es.sebas1705.offlinegame.models.screenLogI
@@ -65,6 +66,7 @@ fun OfflineGameScreen(
     showNumOfImpostors: Boolean,
     modifier: Modifier = Modifier,
     enabledRoles: Set<PlayerRole> = emptySet(),
+    difficulty: WordDifficulty = WordDifficulty.Any,
     onBack: () -> Unit = {},
     viewModel: OfflineGameViewModel = hiltViewModel()
 ) {
@@ -84,7 +86,8 @@ fun OfflineGameScreen(
                 discussionTimerSeconds = discussionTimerSeconds,
                 impostorsKnowEachOther = impostorsKnowEachOther,
                 showNumOfImpostors = showNumOfImpostors,
-                enabledRoles = enabledRoles
+                enabledRoles = enabledRoles,
+                difficulty = difficulty
             )
         )
     }

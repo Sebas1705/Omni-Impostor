@@ -5,6 +5,7 @@ import es.sebas1705.models.Categories
 import es.sebas1705.models.GameModel
 import es.sebas1705.models.Modes
 import es.sebas1705.models.PlayerRole
+import es.sebas1705.models.WordDifficulty
 
 fun GameData.toModel() = GameModel(
     selectedCategories = selectedCategories
@@ -23,6 +24,7 @@ fun GameData.toModel() = GameModel(
         .mapNotNull { name -> runCatching { PlayerRole.valueOf(name) }.getOrNull() }
         .filter { it in PlayerRole.specials }
         .toSet(),
+    difficulty = runCatching { WordDifficulty.valueOf(difficulty) }.getOrDefault(WordDifficulty.Any),
 )
 
 fun GameModel.toData() = GameData(
@@ -35,5 +37,6 @@ fun GameModel.toData() = GameData(
     impostorsKnowEachOther = impostorsKnowEachOther,
     showNumOfImpostors = showNumOfImpostors,
     enabledRoles = enabledRoles.map { it.name },
+    difficulty = difficulty.name,
 )
 

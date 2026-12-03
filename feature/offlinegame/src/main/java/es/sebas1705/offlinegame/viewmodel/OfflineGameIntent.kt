@@ -4,6 +4,7 @@ import es.sebas1705.common.mvi.MVIBaseIntent
 import es.sebas1705.models.Categories
 import es.sebas1705.models.Modes
 import es.sebas1705.models.PlayerRole
+import es.sebas1705.models.WordDifficulty
 
 sealed interface OfflineGameIntent : MVIBaseIntent {
     data class Initialize(
@@ -15,6 +16,7 @@ sealed interface OfflineGameIntent : MVIBaseIntent {
         val impostorsKnowEachOther: Boolean,
         val showNumOfImpostors: Boolean,
         val enabledRoles: Set<PlayerRole> = emptySet(),
+        val difficulty: WordDifficulty = WordDifficulty.Any,
     ) : OfflineGameIntent
 
     data object MarkRevealDone : OfflineGameIntent

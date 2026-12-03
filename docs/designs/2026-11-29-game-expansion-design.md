@@ -41,6 +41,8 @@ So both data-driven features need **new reviewed data**, produced with the pipel
 - Mapping: `Easy` = level 1, `Normal` = levels 1 and 2, `Hard` = levels 2 and 3, `Any` = all.
 - `SearchWordsUseCase` filters on the level **after** the category filter. If the selection leaves fewer than 20 concepts the setup screen warns (shows the real count) and the round falls back to `Any` instead of failing; the case is logged.
 - Setup UI: a chip row in the mode screen (`ModeDesign`) with the number of words available for the current categories.
+- Visibility (as built): the control is shown, and the filter applied, only when every word of the selected categories
+  is rated. With a partly rated selection a level would silently drop the unrated words.
 
 ### Calibration after release
 Firebase Analytics event on game end with `difficulty`, `winner`, `rounds` (enums and numbers only, no names or words). Use it to move words between levels; ratings feed the same loop later.

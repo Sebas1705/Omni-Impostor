@@ -17,6 +17,7 @@ dependencies {
     api(projects.domain.managers)
     api(projects.domain.usescases.game)
     api(projects.domain.usescases.ranking)
+    api(projects.domain.usescases.analytics)
 
     implementation(libs.material.icons.extended)
 
