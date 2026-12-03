@@ -24,6 +24,7 @@ dependencies {
     api(projects.feature.settings)
     api(projects.feature.splash)
 
+    implementation(libs.androidx.appcompat)
     implementation(libs.material.icons.extended)
 
     testImplementation(libs.kotlinx.test)

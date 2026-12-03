@@ -30,7 +30,9 @@ Replication notes:
 
 1. Keep first-run language bootstrap in datastore defaults.
 2. Expose one `ReadSettingsUseCase` flow and small focused update use cases.
-3. Apply locale in app shell (`feature/main/.../AppNav.kt`), not per-screen.
+3. Apply locale in app shell (`feature/main/.../AppNav.kt`), not per-screen: it hands the stored language to
+   `AppCompatDelegate.setApplicationLocales` whenever the applied locales differ. This needs `MainActivity` to be an
+   `AppCompatActivity` and `autoStoreLocales` in the app manifest (restores the language below API 33).
 4. Keep table density override (`forceCompactTables`) in settings and provide it from app shell via CompositionLocal.
 
 ## Flow 3: Game Setup Persistence (Players/Categories/Mode)

@@ -115,5 +115,7 @@ dependencies {
     api(projects.domain.services)
     api(projects.feature.main)
 
+    implementation(libs.androidx.appcompat)
+
     debugImplementation(libs.leakcanary.android)
 }
