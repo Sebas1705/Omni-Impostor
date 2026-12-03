@@ -23,12 +23,25 @@ class ConceptCompiler(private val map: ConceptMap) {
         val score: Double get() = (w / 5.0) * factor
     }
 
-    private class Compiled(val label: String, val clues: List<String>, val reveal: List<Int>)
+    private class Compiled(val label: ConceptLabel, val clues: List<String>, val reveal: List<Int>)
+
+    /** The other end of a `similar` link; [chosen] when the link goes from the concept to it. */
+    private class Partner(val id: String, val w: Int, val langs: List<String>?, val chosen: Boolean)
+
+    private class Similar(val text: String, val partner: Partner)
 
     private val byId = map.concepts.associateBy { it.id }
     private val approvedLinks = map.links.filter { approved(it.status) }
-    private val outgoing: Map<String, List<ConceptLink>> = approvedLinks.groupBy { it.from }
-    private val inDegree: Map<String, Int> = approvedLinks.groupingBy { it.to }.eachCount()
+
+    /** `similar` links are never clues, so they count neither as outgoing clues nor towards in-degrees. */
+    private val clueLinks = approvedLinks.filter { it.type != SIMILAR }
+    private val outgoing: Map<String, List<ConceptLink>> = clueLinks.groupBy { it.from }
+    private val inDegree: Map<String, Int> = clueLinks.groupingBy { it.to }.eachCount()
+
+    /** A `similar` link is symmetric: both ends get the other one as a partner. */
+    private val partners: Map<String, List<Partner>> = approvedLinks.filter { it.type == SIMILAR }
+        .flatMap { listOf(it.from to Partner(it.to, it.w, it.langs, true), it.to to Partner(it.from, it.w, it.langs, false)) }
+        .groupBy({ it.first }, { it.second })
     private val hasRatings = map.ratings.isNotEmpty()
     private val normCache = HashMap<String, String>()
 
@@ -53,12 +66,38 @@ class ConceptCompiler(private val map: ConceptMap) {
         return concept.labels["es"] ?: concept.labels["en"] ?: concept.labels.values.firstOrNull()
     }
 
+    /** The normalised label and aliases: texts that would give the word away. */
+    private fun ownTexts(label: ConceptLabel): Set<String> = (label.aliases + label.text).mapTo(HashSet()) { n(it) }
+
+    /**
+     * The labels of at most [MAX_SIMILAR] similar words, best first: the ones the concept chose before the ones that
+     * chose it, each group by weight, then label.
+     */
+    private fun similarOf(concept: Concept, lang: String, label: ConceptLabel): List<String> {
+        val candidates = partners[concept.id] ?: return emptyList()
+        val own = ownTexts(label)
+        val seen = HashSet<String>()
+        return candidates
+            .filter { it.langs == null || lang in it.langs }
+            .mapNotNull { partner ->
+                val other = byId[partner.id]?.takeIf { approved(it.status) && !it.clueOnly }
+                labelOf(other, lang)?.let { Similar(it.text, partner) }
+            }
+            .filter { n(it.text) !in own }
+            .sortedWith(
+                compareByDescending<Similar> { it.partner.chosen }
+                    .thenByDescending { it.partner.w }
+                    .thenBy { it.text }
+                    .thenBy { it.partner.id }
+            )
+            .filter { seen.add(n(it.text)) }
+            .take(MAX_SIMILAR)
+            .map { it.text }
+    }
+
     private fun compileConcept(concept: Concept, lang: String): Compiled? {
         val label = labelOf(concept, lang) ?: return null
-        val own = HashSet<String>().apply {
-            add(n(label.text))
-            label.aliases.forEach { add(n(it)) }
-        }
+        val own = ownTexts(label)
         val candidates = ArrayList<Candidate>()
         for (link in outgoing[concept.id].orEmpty()) {
             if (link.langs != null && lang !in link.langs) continue
@@ -78,7 +117,7 @@ class ConceptCompiler(private val map: ConceptMap) {
             .sortedWith(compareByDescending<Candidate> { it.score }.thenBy { it.text })
         val clues = usable.take(MAX_CLUES).toMutableList()
         while (clues.size > KEEP_AT_LEAST && clues.last().score < FLOOR) clues.removeAt(clues.lastIndex)
-        return Compiled(label.text, clues.map { it.text }, clues.map { REVEAL.getValue(it.type) })
+        return Compiled(label, clues.map { it.text }, clues.map { REVEAL.getValue(it.type) })
     }
 
     /**
@@ -98,8 +137,9 @@ class ConceptCompiler(private val map: ConceptMap) {
             // one digit per clue, only written when some clue is not level 1 (keeps the list small)
             val reveal = if (compiled.reveal.all { it == 1 }) null else compiled.reveal.joinToString("")
             val difficulty = concept.difficulty?.takeIf { it in DIFFICULTIES }
+            val similar = similarOf(concept, lang, compiled.label)
             for (category in wanted) {
-                words += WordJson(compiled.label, compiled.clues, category, reveal, concept.id, difficulty)
+                words += WordJson(compiled.label.text, compiled.clues, category, reveal, concept.id, difficulty, similar)
             }
         }
         return words.sortedWith(compareBy<WordJson> { it.word }.thenBy { it.conceptId })
@@ -111,6 +151,10 @@ class ConceptCompiler(private val map: ConceptMap) {
 
         /** The levels a concept can be rated with; anything else counts as unrated, as in lib.mjs. */
         private val DIFFICULTIES = 1..3
+
+        /** The link type of similar words (spec section 20). */
+        const val SIMILAR = "similar"
+        const val MAX_SIMILAR = 3
 
         private const val MAX_CLUES = 8
         private const val MIN_CLUES = 3

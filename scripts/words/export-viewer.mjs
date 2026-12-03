@@ -11,14 +11,21 @@
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { cmp, labelOf, loadMap, root } from './lib.mjs';
+import { cmp, isSimilar, labelOf, loadMap, root } from './lib.mjs';
 
 const map = loadMap();
+const clueLinks = map.links.filter((l) => !isSimilar(l));
 const incoming = new Map();
-for (const l of map.links) incoming.set(l.to, (incoming.get(l.to) ?? 0) + 1);
+for (const l of clueLinks) incoming.set(l.to, (incoming.get(l.to) ?? 0) + 1);
+const shown = (id) => labelOf(map.byId.get(id), 'es')?.text ?? labelOf(map.byId.get(id), 'en')?.text ?? id;
+/** Similar words are symmetric: shown on both concepts. */
+const similar = new Map();
+for (const l of map.links.filter(isSimilar)) {
+  for (const [a, b] of [[l.from, l.to], [l.to, l.from]]) similar.set(a, (similar.get(a) ?? new Set()).add(shown(b)));
+}
 
 const rows = map.concepts.map((c) => {
-  const out = map.links.filter((l) => l.from === c.id).map((l) => [l.to, l.type ?? 'association', l.langs ?? []]);
+  const out = clueLinks.filter((l) => l.from === c.id).map((l) => [l.to, l.type ?? 'association', l.langs ?? []]);
   return {
     id: c.id,
     es: c.labels.es?.text ?? null,
@@ -28,7 +35,8 @@ const rows = map.concepts.map((c) => {
     tr: c.translatable === false ? 0 : 1,
     co: c.clueOnly ? 1 : 0,
     h: Object.fromEntries(Object.entries(c.hints ?? {}).map(([k, a]) => [k, a.map((h) => [h.t, h.type ?? 'association'])])),
-    out: out.map(([to, type, langs]) => [to, type, langs, labelOf(map.byId.get(to), 'es')?.text ?? labelOf(map.byId.get(to), 'en')?.text ?? to]),
+    out: out.map(([to, type, langs]) => [to, type, langs, shown(to)]),
+    sim: similar.has(c.id) ? [...similar.get(c.id)].sort(cmp) : undefined,
     inn: incoming.get(c.id) ?? 0,
   };
 }).sort((a, b) => cmp(a.id, b.id));
@@ -98,7 +106,7 @@ const norm = (s) => (s || '').normalize('NFD').replace(/\\p{M}/gu, '').toLowerCa
 const PAGE = 40;
 let page = 0, view = DATA;
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const text = (r) => norm([r.id, r.es, r.en, ...Object.values(r.h).flat().map((h) => h[0]), ...r.out.map((o) => o[3])].join(' '));
+const text = (r) => norm([r.id, r.es, r.en, ...Object.values(r.h).flat().map((h) => h[0]), ...r.out.map((o) => o[3]), ...(r.sim || [])].join(' '));
 DATA.forEach((r) => { r.t = text(r); });
 function filter() {
   const q = norm($('q').value.trim()), cat = $('cat').value, lang = $('lang').value, type = $('type').value, flag = $('flag').value;
@@ -129,7 +137,8 @@ function card(r) {
     '<span class="id">' + esc(r.id) + '</span></div>' +
     '<div class="chips">' + r.cats.map((c) => '<span>' + esc(c) + '</span>').join('') + (r.tr ? '' : '<span>proper name</span>') +
     (r.inn ? '<span>' + r.inn + ' words use it as a clue</span>' : '') + '</div>' +
-    langs.map(([l, name]) => '<div class="lang"><i>' + name + (r.al[l] ? ' (also: ' + esc(r.al[l].join(', ')) + ')' : '') + '</i>' + clues(r, l) + '</div>').join('') + '</div>';
+    langs.map(([l, name]) => '<div class="lang"><i>' + name + (r.al[l] ? ' (also: ' + esc(r.al[l].join(', ')) + ')' : '') + '</i>' + clues(r, l) + '</div>').join('') +
+    (r.sim ? '<div class="lang"><i>Similar words (never clues)</i>' + r.sim.map((s) => '<span class="clue">' + esc(s) + '</span>').join('') + '</div>' : '') + '</div>';
 }
 function render() {
   const pages = Math.max(1, Math.ceil(view.length / PAGE));

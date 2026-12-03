@@ -34,7 +34,10 @@ data class Concept(
     val difficulty: Int? = null,
 )
 
-/** One line of `links.jsonl`: the label of [to] becomes a clue of [from]. */
+/**
+ * One line of `links.jsonl`: the label of [to] becomes a clue of [from]. A link of type `similar` is not a clue: it says
+ * that the two concepts are similar words, in both directions.
+ */
 @Serializable
 data class ConceptLink(
     val from: String,

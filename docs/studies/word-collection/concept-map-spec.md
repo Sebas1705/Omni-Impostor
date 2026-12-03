@@ -65,8 +65,8 @@ Hint: `t` (text, 1 to 3 words), `type` (default `association`), `w` (1 to 5, def
 
 | Field | Rules |
 |---|---|
-| `from`, `to` | Concept ids. No self links. `(from,to)` is unique. |
-| `type` | One of the types in 3. Default `association`. |
+| `from`, `to` | Concept ids. No self links. `(from,to)` is unique among clue links and among `similar` links, so a pair may carry one of each. |
+| `type` | One of the clue types in 3 (default `association`), or `similar`, which is not a clue (section 20). |
 | `w` | Integer 1 to 5, default 3. |
 | `langs` | Optional. Restricts the link to some languages (`["en"]`); absent = every language where both concepts have a label. |
 | `status` | `approved` (default) or `proposed`. |
@@ -86,6 +86,9 @@ links are never implied. This is the fix for the study's finding that reversing 
 | `contrast` | Opposite or foil | `frio -> calor` | 2 |
 | `synonym` | Same or near-same meaning | `casa -> hogar` | 3 |
 
+There is one more link type, `similar`, which is **not** a clue and has none of the properties above: it says that two
+concepts are similar words and is symmetric (section 20).
+
 `reveal` is how much a clue tells the impostor. It drives the **impostor help** setting:
 
 | Help level | Clues allowed |
@@ -97,7 +100,8 @@ links are never implied. This is the fix for the study's finding that reversing 
 Weight `w` says how good a clue is within its type (1 weak, 5 excellent). The score used to rank clues is
 `w / 5 * hubFactor * ratingFactor`:
 
-- `hubFactor = min(1, sqrt(8 / inDegree))` where `inDegree` is the number of links pointing at the target concept. A concept
+- `hubFactor = min(1, sqrt(8 / inDegree))` where `inDegree` is the number of clue links pointing at the target concept
+  (`similar` links do not count). A concept
   used as a clue by 100 others (`store`, `history`) gets about 0.28, so it stops being a "good" clue. Text hints are not
   hubs (factor 1).
 - `ratingFactor` is 1 until the ratings calibration (phase 3) fills it from `clue_ratings`.
@@ -150,6 +154,9 @@ For each concept `C`, language `L` that `C` labels, and level `normal`:
 3. Score, rank, cap (section 4).
 4. Emit one flat entry `{word, clues, category}` for every category of `C`, plus the new field `conceptId`.
 
+`similar` links take no part in these steps: they are never candidates and do not count towards `inDegree`. They only
+fill the `similar` list of the entry (section 20).
+
 Why a field per entry and one entry per category: existing ratings use the key `category_word_clue`, which therefore keeps
 working for every migrated word and clue text; the extra field is ignored by today's parser (`ignoreUnknownKeys`).
 
@@ -166,6 +173,10 @@ On the source files: unique ids and id pattern; links reference existing concept
 present unless `todo` or `translatable: false`; label text 1 to 4 words and hint text 1 to 3 words, not blank, no parentheses, no separators (`「」|;`); categories exist
 and are non-empty; weights 1 to 5; known link types; two concepts with the same label in a language must differ by a sense
 tag; `difficulty`, when present, is 1, 2 or 3; every `(concept, language)` compiles to at least 3 clues at `normal`; `proposed` records are never compiled.
+A `similar` link joins two different concepts that are not `clueOnly`, share a category, are both labelled in each
+language of its `langs` (without `langs`, in at least one language) and are not synonyms: no `synonym` link between them
+in either direction, no `synonym` hint of one that names the other, and no label or alias in common in a language.
+`similar` is never the type of a hint (`SimilarLinkRules`, `SimilarLinkRulesTest`; `similarRules` in `lib.mjs`).
 Release check: no `todo`. `CompiledWordsValidationTest` compiles the real map with the Kotlin compiler and checks the shape
 of the words, and `ConceptCompilerParityTest` keeps the Kotlin and Node compilers equal, so both layers are covered.
 
@@ -309,9 +320,9 @@ fallback to all clues when fewer than 3 would remain).
   map to (`player % size`) are filled by a draw with weight `0.75^rank` without replacement; the rest keep their order. The
   screens and the rating still read `clue[player % size]`, so nothing else changed. Two impostors that share a position still
   share a clue, as before.
-- **Not built:** the optional "similar word" impostor mode (the impostor receives a related concept instead of a clue). It
-  needs a product decision (rules, how to keep it fair, UI) more than data work; the map already has what it needs (links with
-  type and weight).
+- **Not built:** the optional "similar word" impostor mode (the impostor receives a related concept instead of a clue). The
+  product decisions were taken later (game expansion design, part B) and the existing links turned out to cover too few
+  words, so it needs its own reviewed data (section 20).
 
 ## 15. Spanish labels reviewed and applied
 
@@ -402,3 +413,59 @@ Later corrections use `edit.mjs difficulty <id> <1|2|3|none>`. Once every concep
 In the game the difficulty setting is offered, and applied, only when every word of the selected categories (in the
 current language) has a level; with any of them unrated it stays hidden and every word is played. With fewer than 20
 words at the chosen level the round also uses every word, and the setup screen says so.
+
+## 20. Similar words
+
+Design: [game expansion](../../designs/2026-11-29-game-expansion-design.md), part B. In the planned similar-word mode the
+impostor receives a word of the same family instead of a clue. The existing links cover only a few percent of the words,
+so this is reviewed data of its own. The pipeline and both compilers exist; **no similar link has been added yet** and the
+game does not read the field.
+
+A similar word is *of the same family but clearly a different thing*: tiger and lion, tea and coffee, guitar and violin.
+Synonyms are excluded, since nobody could be caught describing one.
+
+### 20.1 Data and compiled words
+
+```json
+{"from":"leon","to":"tigre","type":"similar","w":5}
+```
+
+- The relation is symmetric: one link makes each concept a similar word of the other. The direction records who chose:
+  `from` listed `to`. When both chose each other there are two links, each with the weight of its own side.
+- `w` keeps the order of the choices (5 first, then 4, then 3). `langs` and `status` work as in other links.
+- A `similar` link is never a clue and never changes the in-degree (hub factor) of a clue. A pair may also have a clue
+  link, which keeps working as before.
+- Each compiled word carries `similar`: the labels, in the language, of **at most 3** similar words, best first: the ones
+  the concept chose, then the ones that chose it, each group by weight and then label. Targets that are not `approved`,
+  are `clueOnly`, have no label in the language or are written like the word itself are left out. The field is omitted
+  when empty (`WordJson.similar` is then an empty list).
+- `node scripts/words/compile.mjs` reports the percentage of playable concepts with at least one similar word per
+  language. Only those words will be eligible for the mode.
+
+### 20.2 Review flow
+
+1. `node scripts/words/proposals.mjs export similar <inDir> [size]` writes, one category per batch, the words that have not
+   chosen yet (`similar-<category>-NNN.in.jsonl`) and next to each batch `similar-<category>-NNN.candidates.jsonl` with the
+   real ids of the concepts of the categories involved. `exclude` on a word lists the candidates it cannot take (synonyms,
+   no shared language).
+2. Two independent AI passes answer each batch with `{"id","similar":["<id>",...],"why"}` lines: up to 3 ids from the
+   candidates, best first, `[]` when nothing fits. Each pass uses its own folder, in files with the same name without
+   `.in`. `proposals.mjs check <files>` rejects invented ids and anything that breaks section 7.
+3. `proposals.mjs compare <passA> <passB> <outDir>` compares **pairs**: a pair found by both passes is agreed even when
+   each listed it under the other word. Only words answered by both passes are compared. It writes `similar-agreed.jsonl`
+   and `similar-disputed.jsonl` and prints the disagreement rate.
+4. The owner spot-checks the agreed rows (`proposals.mjs sample <outDir>/similar-agreed.jsonl 100`) and decides every
+   disputed row (`proposals.mjs review` shows who proposed what): add `"similar":[...]` with the candidates to accept, at
+   most `free` of them, or `[]`. A row without it cannot be applied.
+5. `proposals.mjs apply <outDir>/similar-agreed.jsonl <outDir>/similar-disputed.jsonl` (agreed first, so those rank first;
+   not in the same run as label proposals), then `node scripts/words/compile.mjs`.
+
+A word answered with `[]` leaves no mark, so a later export offers it again.
+
+### 20.3 Corrections
+
+`edit.mjs link <from> <to> similar` adds one (refused when it breaks a rule or `<from>` already chose 3) and
+`edit.mjs unlink <a> <b> similar` removes the relation in both directions; `unlink` without the type only removes a clue
+link. `rename` and `delete` carry or remove the links. A command that would invalidate a similar link (categories,
+clue-only, a synonym type, a label) is refused until it is unlinked. Merging concepts, and applying label or clue type
+proposals, drop the similar links that stop being valid and list them.

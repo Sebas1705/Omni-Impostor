@@ -19,7 +19,7 @@
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { conceptsDir, labelOf, loadMap, norm, ratingFactor, RATING, readJsonl } from './lib.mjs';
+import { conceptsDir, isSimilar, labelOf, loadMap, norm, ratingFactor, RATING, readJsonl } from './lib.mjs';
 
 const ratingsFile = join(conceptsDir, 'ratings.jsonl');
 
@@ -34,7 +34,7 @@ export function mapRatings(docs, map) {
   const clueTexts = (c, lang) => {
     const own = (c.hints?.[lang] ?? []).map((h) => norm(h.t));
     const linked = map.links
-      .filter((l) => l.from === c.id && (!l.langs || l.langs.includes(lang)))
+      .filter((l) => l.from === c.id && !isSimilar(l) && (!l.langs || l.langs.includes(lang)))
       .map((l) => labelOf(map.byId.get(l.to), lang)?.text)
       .filter(Boolean)
       .map(norm);

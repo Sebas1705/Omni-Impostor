@@ -62,7 +62,7 @@ const norm = (s) => (s || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCas
 const PAGE = 40;
 let page = 0, view = DATA;
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const text = (r) => norm([r.id, r.es, r.en, ...Object.values(r.h).flat().map((h) => h[0]), ...r.out.map((o) => o[3])].join(' '));
+const text = (r) => norm([r.id, r.es, r.en, ...Object.values(r.h).flat().map((h) => h[0]), ...r.out.map((o) => o[3]), ...(r.sim || [])].join(' '));
 DATA.forEach((r) => { r.t = text(r); });
 function filter() {
   const q = norm($('q').value.trim()), cat = $('cat').value, lang = $('lang').value, type = $('type').value, flag = $('flag').value;
@@ -93,7 +93,8 @@ function card(r) {
     '<span class="id">' + esc(r.id) + '</span></div>' +
     '<div class="chips">' + r.cats.map((c) => '<span>' + esc(c) + '</span>').join('') + (r.tr ? '' : '<span>proper name</span>') +
     (r.inn ? '<span>' + r.inn + ' words use it as a clue</span>' : '') + '</div>' +
-    langs.map(([l, name]) => '<div class="lang"><i>' + name + (r.al[l] ? ' (also: ' + esc(r.al[l].join(', ')) + ')' : '') + '</i>' + clues(r, l) + '</div>').join('') + '</div>';
+    langs.map(([l, name]) => '<div class="lang"><i>' + name + (r.al[l] ? ' (also: ' + esc(r.al[l].join(', ')) + ')' : '') + '</i>' + clues(r, l) + '</div>').join('') +
+    (r.sim ? '<div class="lang"><i>Similar words (never clues)</i>' + r.sim.map((s) => '<span class="clue">' + esc(s) + '</span>').join('') + '</div>' : '') + '</div>';
 }
 function render() {
   const pages = Math.max(1, Math.ceil(view.length / PAGE));

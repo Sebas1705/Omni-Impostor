@@ -103,6 +103,8 @@ Replication notes:
    Couchbase word collections only exist to delete what older versions saved.
 2. Compile lazily per language and category and cache the result; a game only pays for the categories picked.
 3. Keep the stats query path (`findByCategories` with no categories) rare: it compiles every category.
+4. `similar` links of the map are not clues: they only fill `WordJson.similar` (spec section 20), which the app does not
+   read further than the compiler yet.
 
 ## Flow 7: Debug Diagnostics Console (Data/Quality/Performance/Device/History)
 

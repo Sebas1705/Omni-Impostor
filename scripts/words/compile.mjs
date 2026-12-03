@@ -58,6 +58,21 @@ function printDifficulty({ lists, unrated, emptyLevels }) {
   if (emptyLevels.length) console.log(` - ${emptyLevels.join('\n - ')}`);
 }
 
+/** Per language, how many of the playable concepts have at least one similar word (the eligible ones of that mode). */
+export function similarReport(files) {
+  return LANGS.map((lang) => {
+    const words = flatLists(files, lang);
+    const concepts = new Set(words.map((e) => e.conceptId)).size;
+    const covered = new Set(words.filter((e) => e.similar?.length).map((e) => e.conceptId)).size;
+    return { lang, concepts, covered, percent: concepts ? (100 * covered) / concepts : 0 };
+  });
+}
+
+function printSimilar(report) {
+  const cells = report.map((r) => `${r.lang} ${r.covered} of ${r.concepts} concepts (${r.percent.toFixed(1)} %)`);
+  console.log(`with at least one similar word: ${cells.join(', ')}`);
+}
+
 export function expectedFixture() {
   const { files } = compileAll(loadMap(fixtureDir));
   return Object.fromEntries(LANGS.map((lang) => [lang, serialize(flatLists(files, lang))]));
@@ -89,6 +104,7 @@ if (process.argv[1] && import.meta.url.endsWith(process.argv[1].replace(/[\\]/g,
     console.log(`fewer than 3 clues at help level normal (the app falls back to all clues): ${weakAtNormal.length}`);
     const difficulty = difficultyReport(files);
     printDifficulty(difficulty);
+    printSimilar(similarReport(files));
     const v = spawnSync(process.execPath, [join(root, 'scripts/words/export-viewer.mjs')], { stdio: 'inherit' }); // keep docs/word-map in step
     if (v.status !== 0) process.exit(v.status ?? 1);
     if (process.argv.includes('--require-difficulty') && difficulty.unrated.length) {

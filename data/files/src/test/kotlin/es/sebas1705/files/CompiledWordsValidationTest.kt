@@ -1,6 +1,7 @@
 package es.sebas1705.files
 
 import es.sebas1705.files.graph.ConceptCompiler
+import es.sebas1705.files.graph.ConceptMap
 import es.sebas1705.files.graph.ConceptMapParser
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -24,16 +25,20 @@ class CompiledWordsValidationTest {
         val category: String,
         val reveal: String?,
         val conceptId: String?,
+        val similar: List<String>,
     ) {
         fun label() = "$lang/$category: \"$word\" ($conceptId)"
     }
 
     private val dir: File = listOf("concepts", "data/files/concepts").map(::File).first { it.isDirectory }
 
+    private val map: ConceptMap by lazy {
+        ConceptMapParser.parse(File(dir, "concepts.jsonl").inputStream(), File(dir, "links.jsonl").inputStream())
+    }
+
     private val entries: List<Entry> by lazy {
-        val map = ConceptMapParser.parse(File(dir, "concepts.jsonl").inputStream(), File(dir, "links.jsonl").inputStream())
         ConceptCompiler.LANGUAGES.flatMap { lang ->
-            ConceptCompiler.compile(map, lang).map { Entry(lang, it.word, it.clues, it.category, it.reveal, it.conceptId) }
+            ConceptCompiler.compile(map, lang).map { Entry(lang, it.word, it.clues, it.category, it.reveal, it.conceptId, it.similar) }
         }
     }
 
@@ -121,6 +126,28 @@ class CompiledWordsValidationTest {
         assertNone(
             "A clue must not equal its word",
             entries.filter { e -> e.clues.any { normalize(it) == normalize(e.word) } }.map { "${it.label()} ${it.clues}" }
+        )
+    }
+
+    @Test
+    fun `similar words are at most three distinct other words`() {
+        assertNone(
+            "At most ${ConceptCompiler.MAX_SIMILAR} distinct non blank similar words, none equal to the word",
+            entries.filter { e ->
+                val texts = e.similar.map(::normalize)
+                e.similar.size > ConceptCompiler.MAX_SIMILAR || texts.size != texts.toSet().size ||
+                    e.similar.any { it.isBlank() } || normalize(e.word) in texts
+            }.map { "${it.label()} ${it.similar}" }
+        )
+    }
+
+    @Test
+    fun `similar links are never clues`() {
+        val without = ConceptMap(map.concepts, map.links.filter { it.type != ConceptCompiler.SIMILAR }, map.ratings)
+        val plain = ConceptCompiler.LANGUAGES.flatMap { ConceptCompiler.compile(without, it) }
+        assertTrue(
+            "Removing the similar links changes the clues",
+            plain.map { Triple(it.conceptId, it.clues, it.reveal) } == entries.map { Triple(it.conceptId, it.clues, it.reveal) }
         )
     }
 

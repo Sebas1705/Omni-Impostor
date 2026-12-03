@@ -59,12 +59,21 @@ class ConceptSourcesValidationTest {
         val ids = concepts.map { it.id }.toSet()
         assertNone("Dangling link", links.filter { it.str("from") !in ids || it.str("to") !in ids }.map { "${it.str("from")} -> ${it.str("to")}" })
         assertNone("Self link", links.filter { it.str("from") == it.str("to") }.map { it.str("from").orEmpty() })
-        assertNone("Duplicate link", links.groupBy { it.str("from") to it.str("to") }.filterValues { it.size > 1 }.keys.map { "${it.first} -> ${it.second}" })
+        assertNone(
+            "Duplicate link (one clue link and one similar link per from and to)",
+            links.groupBy { Triple(it.str("from"), it.str("to"), it.str("type") == SimilarLinkRules.TYPE) }
+                .filterValues { it.size > 1 }.keys.map { "${it.first} -> ${it.second}" }
+        )
         assertNone("Link type", links.filter { (it.str("type") ?: "association") !in TYPES }.map { "${it.str("from")} -> ${it.str("to")}" })
         assertNone(
             "Weight must be 1 to 5",
             links.filter { l -> l["w"]?.jsonPrimitive?.int?.let { it !in 1..5 } == true }.map { "${it.str("from")} -> ${it.str("to")}" }
         )
+    }
+
+    @Test
+    fun `similar links join two words of a category that are not synonyms`() {
+        assertNone("Similar link", SimilarLinkRules.offenders(concepts, links))
     }
 
     @Test
@@ -139,6 +148,6 @@ class ConceptSourcesValidationTest {
         val ID_PATTERN = Regex("^[a-z0-9]+(-[a-z0-9]+)*(~[a-z0-9]+(-[a-z0-9]+)*)?$")
         /** As written in the file: unquoted JSON numbers. */
         val DIFFICULTIES = setOf("1", "2", "3")
-        val TYPES = setOf("association", "context", "part", "broader", "contrast", "synonym")
+        val TYPES = setOf("association", "context", "part", "broader", "contrast", "synonym", SimilarLinkRules.TYPE)
     }
 }

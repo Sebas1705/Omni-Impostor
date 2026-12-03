@@ -59,8 +59,11 @@ sources), `ConceptCompilerParityTest` (Kotlin equals the fixture) and `CompiledW
 words: at most 4 words, at least 3 distinct clues, no clue equal to the word, no duplicates in a category).
 
 Clue ratings from players: with your own Google credentials run `node scripts/words/ratings.mjs fetch <file>` (see its header),
-then `ratings.mjs import <file>` and `compile.mjs`; `ratings.mjs report` lists the best and worst rated clues. `node --test scripts/words/words.test.mjs`
+then `ratings.mjs import <file>` and `compile.mjs`; `ratings.mjs report` lists the best and worst rated clues.
+`node --test scripts/words/words.test.mjs scripts/words/edit.test.mjs scripts/words/difficulty.test.mjs scripts/words/similar.test.mjs`
 runs the tooling tests.
+
+Word difficulty and similar words have their own two-pass review flows (spec sections 19 and 20).
 
 Proposals (AI-written Spanish labels and clue types) go in `data/files/concepts/proposals/` and are not part of the map
 until reviewed (the directory only exists while a batch is waiting; none is pending now): `node scripts/words/proposals.mjs review <file>` shows a batch, delete a line to reject it or edit a value to
