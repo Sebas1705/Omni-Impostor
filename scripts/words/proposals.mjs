@@ -8,6 +8,9 @@
  *
  *   node scripts/words/proposals.mjs export labels <outDir> [size]   # batches of concepts that still need a Spanish label
  *   node scripts/words/proposals.mjs export types <outDir> [size]    # batches of concepts whose clue types are unreviewed
+ *   node scripts/words/proposals.mjs export difficulty <outDir> [size] # batches, one category each, of unrated concepts
+ *   node scripts/words/proposals.mjs compare <passA> <passB> <outDir>  # two difficulty passes (files or folders): agreed / disputed
+ *   node scripts/words/proposals.mjs sample <file> [n]               # evenly spread rows of a batch, for the spot check
  *   node scripts/words/proposals.mjs check <file...>                 # validate proposal files (exit 1 on any problem)
  *   node scripts/words/proposals.mjs review <file>                   # readable table of a batch
  *   node scripts/words/proposals.mjs apply <file...>                 # merge into the concept map, delete the file
@@ -16,12 +19,18 @@
  *   labels-es-NNN.jsonl  {"id","es":{"text","hints":[...]}}      Spanish label and translated clues of an English-only concept
  *   types-NNN.jsonl      {"id","lang","clues":{"<clue text>":"synonym|broader|part|context|contrast"}}
  *                        only the clues that are NOT plain associations; everything else stays `association`
+ *   difficulty-NNN.jsonl {"id","difficulty":1|2|3,"why"}              how widely the word is known (spec section 19)
+ *
+ * `--dir <folder>` works on a copy of data/files/concepts instead of the real one.
  */
-import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
-import { LANGS, REVEAL, cmp, compileConcept, conceptsDir, indexMap, inDegrees, labelOf, loadMap, norm, readJsonl, tokens } from './lib.mjs';
+import { DIFFICULTIES, LANGS, REVEAL, cmp, compileConcept, conceptsDir, indexMap, inDegrees, labelOf, loadMap, norm, readJsonl, tokens } from './lib.mjs';
 
-const [cmd, ...rest] = process.argv.slice(2);
+const args = process.argv.slice(2);
+const dirFlag = args.indexOf('--dir');
+const dir = dirFlag >= 0 ? args.splice(dirFlag, 2)[1] : conceptsDir;
+const [cmd, ...rest] = args;
 const TYPES = new Set(Object.keys(REVEAL));
 const TYPED = new Set(['synonym', 'broader', 'part', 'context', 'contrast']);
 const jsonl = (rows) => rows.map((r) => JSON.stringify(r)).join('\n') + '\n';
@@ -32,7 +41,7 @@ function clueCandidates(map, indexed, inDeg, concept, lang) {
 }
 
 function exportBatches(kind, outDir, size) {
-  const map = loadMap();
+  const map = loadMap(dir);
   const indexed = indexMap(map);
   const inDeg = inDegrees(map.links);
   mkdirSync(outDir, { recursive: true });
@@ -56,11 +65,82 @@ function exportBatches(kind, outDir, size) {
         clues: clueCandidates(map, indexed, inDeg, c, lang),
       })).filter((x) => x.clues.length)
     );
+  } else if (kind === 'difficulty') {
+    return exportDifficulty(map, outDir, size);
   } else throw new Error(`unknown kind ${kind}`);
   const batches = [];
   for (let i = 0; i < items.length; i += size) batches.push(items.slice(i, i + size));
   batches.forEach((b, i) => writeFileSync(join(outDir, `${kind}-${String(i + 1).padStart(3, '0')}.in.jsonl`), jsonl(b)));
   console.log(`${items.length} items in ${batches.length} batches written to ${outDir}`);
+}
+
+/** One category per batch, so that whoever rates a word can compare it with its neighbours. */
+function exportDifficulty(map, outDir, size) {
+  const unrated = map.concepts.filter((c) => !c.clueOnly && (c.status ?? 'approved') === 'approved' && c.difficulty === undefined);
+  const byCategory = new Map();
+  for (const c of unrated) {
+    const category = c.categories[0]; // the primary one: every concept is rated exactly once
+    if (!byCategory.has(category)) byCategory.set(category, []);
+    byCategory.get(category).push({ id: c.id, es: labelOf(c, 'es')?.text, en: labelOf(c, 'en')?.text, categories: c.categories });
+  }
+  let batches = 0;
+  for (const category of [...byCategory.keys()].sort(cmp)) {
+    const items = byCategory.get(category);
+    for (let i = 0, n = 1; i < items.length; i += size, n++, batches++) {
+      writeFileSync(join(outDir, `difficulty-${category}-${String(n).padStart(3, '0')}.in.jsonl`), jsonl(items.slice(i, i + size)));
+    }
+  }
+  console.log(`${unrated.length} items in ${batches} batches written to ${outDir}`);
+}
+
+/** The proposal files of one pass: a file, or every difficulty-*.jsonl of a folder (exported inputs excluded). */
+function passFiles(path) {
+  if (!statSync(path).isDirectory()) return [path];
+  return readdirSync(path).filter((f) => f.startsWith('difficulty-') && f.endsWith('.jsonl') && !f.endsWith('.in.jsonl')).sort(cmp).map((f) => join(path, f));
+}
+
+function readPass(path) {
+  const rows = new Map();
+  for (const file of passFiles(path)) for (const r of readProposals(file)) {
+    if (!DIFFICULTIES.includes(r.difficulty)) throw new Error(`${basename(file)} ${r.id}: difficulty must be 1, 2 or 3`);
+    if (rows.has(r.id)) throw new Error(`${basename(file)} ${r.id}: rated twice in the same pass`);
+    rows.set(r.id, r);
+  }
+  return rows;
+}
+
+/**
+ * Compares two independent difficulty passes. Where they agree the value goes to difficulty-agreed.jsonl (ready for
+ * `apply` after a spot check). Where they differ it goes to difficulty-disputed.jsonl without a `difficulty`, so it cannot
+ * be applied until the owner writes one.
+ */
+function compare(passA, passB, outDir) {
+  const map = loadMap(dir);
+  const a = readPass(passA), b = readPass(passB);
+  const agreed = [], disputed = [];
+  for (const id of [...a.keys()].filter((id) => b.has(id)).sort(cmp)) {
+    const x = a.get(id), y = b.get(id);
+    if (x.difficulty === y.difficulty) agreed.push({ id, difficulty: x.difficulty, why: x.why });
+    else disputed.push({ id, word: labelOf(map.byId.get(id), 'es')?.text ?? labelOf(map.byId.get(id), 'en')?.text, a: x.difficulty, whyA: x.why, b: y.difficulty, whyB: y.why });
+  }
+  const onlyA = [...a.keys()].filter((id) => !b.has(id)), onlyB = [...b.keys()].filter((id) => !a.has(id));
+  mkdirSync(outDir, { recursive: true });
+  writeFileSync(join(outDir, 'difficulty-agreed.jsonl'), agreed.length ? jsonl(agreed) : '');
+  writeFileSync(join(outDir, 'difficulty-disputed.jsonl'), disputed.length ? jsonl(disputed) : '');
+  const both = agreed.length + disputed.length;
+  console.log(`rated by both passes: ${both}; agreed ${agreed.length}, disputed ${disputed.length} (${both ? ((100 * disputed.length) / both).toFixed(1) : '0.0'} %)`);
+  const far = disputed.filter((d) => Math.abs(d.a - d.b) > 1).length;
+  if (far) console.log(`disputed by two levels (1 against 3): ${far}`);
+  if (onlyA.length || onlyB.length) console.log(`rated by one pass only: ${onlyA.length} in the first, ${onlyB.length} in the second (not written)\n - ${[...onlyA, ...onlyB].slice(0, 10).join('\n - ')}`);
+}
+
+/** Evenly spread rows of a batch: the same ones on every run. */
+function sample(file, n) {
+  const rows = readProposals(file);
+  const step = Math.max(1, rows.length / n);
+  const picked = [];
+  for (let i = 0; i < rows.length && picked.length < n; i += step) picked.push(rows[Math.floor(i)]);
+  printReview(basename(file), kindOf(file), picked);
 }
 
 function readProposals(file) {
@@ -71,11 +151,12 @@ function kindOf(file) {
   const b = basename(file);
   if (b.startsWith('labels-es-')) return 'labels';
   if (b.startsWith('types-')) return 'types';
+  if (b.startsWith('difficulty-')) return 'difficulty';
   throw new Error(`unknown proposal file name: ${b}`);
 }
 
 function check(files) {
-  const map = loadMap();
+  const map = loadMap(dir);
   const indexed = indexMap(map);
   const inDeg = inDegrees(map.links);
   const problems = [];
@@ -86,6 +167,7 @@ function check(files) {
     esLabels.get(k).push(o);
   }
   const proposedLabels = new Map();
+  const rated = new Set();
   for (const file of files) {
     const kind = kindOf(file);
     const seen = new Set();
@@ -115,6 +197,13 @@ function check(files) {
           proposedLabels.get(k).push({ where, c });
         }
         for (const h of hints) if (typeof h !== 'string' || !h.trim() || tokens(h).length > 3 || /[()「」|;]/.test(h)) problems.push(`${where}: bad hint "${h}"`);
+      } else if (kind === 'difficulty') {
+        if (rated.has(r.id)) problems.push(`${where}: rated twice`);
+        rated.add(r.id);
+        if (c.clueOnly) problems.push(`${where}: a clue-only concept is never a secret word`);
+        if (c.difficulty !== undefined) problems.push(`${where}: already rated ${c.difficulty} (change it with edit.mjs difficulty)`);
+        if (!DIFFICULTIES.includes(r.difficulty)) problems.push(`${where}: difficulty must be 1, 2 or 3`);
+        if (r.why !== undefined && typeof r.why !== 'string') problems.push(`${where}: "why" must be a text`);
       } else {
         const key = `${r.id}|${r.lang}`;
         if (seen.has(key)) problems.push(`${where}: duplicate record for ${r.lang}`);
@@ -142,18 +231,29 @@ function check(files) {
 }
 
 function review(file) {
-  const map = loadMap();
-  const kind = kindOf(file);
-  const out = [`# ${basename(file)}`, ''];
-  if (kind === 'labels') {
+  printReview(basename(file), kindOf(file), readProposals(file));
+}
+
+function printReview(title, kind, rows) {
+  const map = loadMap(dir);
+  const out = [`# ${title}`, ''];
+  if (kind === 'difficulty') {
+    out.push('| id | Spanish | English | level | why |', '|---|---|---|---|---|');
+    for (const r of rows) {
+      const c = map.byId.get(r.id);
+      const level = r.difficulty ?? `? (${r.a} or ${r.b})`;
+      const why = r.why ?? [r.whyA, r.whyB].filter(Boolean).join(' / ');
+      out.push(`| ${r.id} | ${labelOf(c, 'es')?.text ?? ''} | ${labelOf(c, 'en')?.text ?? ''} | ${level} | ${why} |`);
+    }
+  } else if (kind === 'labels') {
     out.push('| id | English | Spanish proposal | Spanish hints |', '|---|---|---|---|');
-    for (const r of readProposals(file)) {
+    for (const r of rows) {
       const c = map.byId.get(r.id);
       out.push(`| ${r.id} | ${c?.labels.en?.text} | ${r.es.text ?? '(same name)'} | ${r.es.hints.join(', ')} |`);
     }
   } else {
     out.push('| id | lang | word | typed clues |', '|---|---|---|---|');
-    for (const r of readProposals(file)) {
+    for (const r of rows) {
       const c = map.byId.get(r.id);
       out.push(`| ${r.id} | ${r.lang} | ${labelOf(c, r.lang)?.text} | ${Object.entries(r.clues).map(([k, v]) => `${k} (${v})`).join(', ')} |`);
     }
@@ -186,6 +286,7 @@ function mergeInto(map, into, from) {
     into.labels = { ...into.labels, en: from.labels.en };
   }
   into.categories = [...new Set([...into.categories, ...from.categories])].sort();
+  into.difficulty ??= from.difficulty;
   if (from.hints?.en) into.hints = { ...(into.hints ?? {}), en: unionHints(into.hints?.en, from.hints.en) };
   const rewritten = new Map();
   for (const l of map.links) {
@@ -238,16 +339,19 @@ function ensureSenseTags(map) {
 
 function apply(files) {
   if (!check(files)) process.exit(1);
-  const map = loadMap();
+  const map = loadMap(dir);
   const links = map.links;
   map.linksRef = links;
-  let labels = 0, typedLinks = 0, typedHints = 0, merges = 0;
+  let labels = 0, typedLinks = 0, typedHints = 0, merges = 0, difficulties = 0;
   const labelTargets = new Map(); // Spanish label (normalised) -> concept that received it in this run
   for (const file of files) {
     const kind = kindOf(file);
     for (const r of readProposals(file)) {
       const c = map.byId.get(r.id);
-      if (kind === 'labels') {
+      if (kind === 'difficulty') {
+        c.difficulty = r.difficulty;
+        difficulties++;
+      } else if (kind === 'labels') {
         const text = r.es?.text ?? c.labels.en.text;
         const isName = r.translatable === false || norm(text) === norm(c.labels.en.text);
         const twin = uniqueTwin(map, c, text);
@@ -281,15 +385,15 @@ function apply(files) {
   }
   const retagged = ensureSenseTags(map);
   const sortedConcepts = map.concepts.filter((c) => !c.merged).sort((a, b) => cmp(a.id, b.id));
-  writeFileSync(join(conceptsDir, 'concepts.jsonl'), jsonl(sortedConcepts));
-  writeFileSync(join(conceptsDir, 'links.jsonl'), jsonl(links));
+  writeFileSync(join(dir, 'concepts.jsonl'), jsonl(sortedConcepts));
+  writeFileSync(join(dir, 'links.jsonl'), jsonl(links));
   files.forEach((f) => unlinkSync(f));
-  console.log(`applied: ${labels} Spanish labels, ${merges} merged into an existing Spanish concept, ${retagged} ids given a sense tag, ${typedLinks} typed links, ${typedHints} typed hints. Now run: node scripts/words/compile.mjs`);
+  console.log(`applied: ${labels} Spanish labels, ${merges} merged into an existing Spanish concept, ${retagged} ids given a sense tag, ${typedLinks} typed links, ${typedHints} typed hints, ${difficulties} difficulty ratings. Now run: node scripts/words/compile.mjs`);
 }
 
 /** Removes type proposals whose concept or clue no longer exists (after labels were applied and concepts merged). */
 function prune(files) {
-  const map = loadMap();
+  const map = loadMap(dir);
   const indexed = indexMap(map);
   const inDeg = inDegrees(map.links);
   let kept = 0, dropped = 0;
@@ -311,13 +415,13 @@ function prune(files) {
 
 /** Merge by hand: `merge <from> <into>` folds an English-only concept into another one (alias, clues, categories, links). */
 function mergeCommand(fromId, intoId) {
-  const map = loadMap();
+  const map = loadMap(dir);
   const from = map.byId.get(fromId), into = map.byId.get(intoId);
   if (!from || !into) throw new Error('unknown concept');
   if (!from.labels.en || from.labels.es) throw new Error('only an English-only concept can be merged');
   mergeInto(map, into, from);
-  writeFileSync(join(conceptsDir, 'concepts.jsonl'), jsonl(map.concepts.filter((c) => !c.merged).sort((a, b) => a.id.localeCompare(b.id))));
-  writeFileSync(join(conceptsDir, 'links.jsonl'), jsonl(map.links));
+  writeFileSync(join(dir, 'concepts.jsonl'), jsonl(map.concepts.filter((c) => !c.merged).sort((a, b) => a.id.localeCompare(b.id))));
+  writeFileSync(join(dir, 'links.jsonl'), jsonl(map.links));
   console.log(`${fromId} merged into ${intoId}`);
 }
 
@@ -327,6 +431,8 @@ switch (cmd) {
   case 'export': exportBatches(rest[0], rest[1], Number(rest[2] ?? 250)); break;
   case 'check': process.exit(check(rest) ? 0 : 1); break;
   case 'review': review(rest[0]); break;
+  case 'compare': compare(rest[0], rest[1], rest[2]); break;
+  case 'sample': sample(rest[0], Number(rest[1] ?? 50)); break;
   case 'apply': apply(rest); break;
-  default: console.error('usage: proposals.mjs export|check|review|apply ...'); process.exit(2);
+  default: console.error('usage: proposals.mjs export|check|review|sample|compare|apply ...'); process.exit(2);
 }

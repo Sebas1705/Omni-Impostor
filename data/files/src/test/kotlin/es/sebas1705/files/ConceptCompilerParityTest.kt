@@ -36,5 +36,14 @@ class ConceptCompilerParityTest {
     fun `spanish words equal the node compile`() = assertEquals(expected("es"), ConceptCompiler.compile(map, "es"))
 
     @Test
+    fun `difficulty is carried by rated words only and unknown levels are dropped`() {
+        val levels = ConceptCompiler.compile(map, "es").associate { it.conceptId to it.difficulty }
+        assertEquals(1, levels.getValue("lion"))
+        assertEquals(3, levels.getValue("tiger"))
+        assertEquals(null, levels.getValue("cat"))
+        assertEquals(null, levels.getValue("only-es"))
+    }
+
+    @Test
     fun `english words equal the node compile`() = assertEquals(expected("en"), ConceptCompiler.compile(map, "en"))
 }

@@ -7,6 +7,7 @@
  *   node scripts/words/edit.mjs label <id> <lang> <text>               set or change the label of a language
  *   node scripts/words/edit.mjs categories <id> <cat1,cat2,...>        replace the categories
  *   node scripts/words/edit.mjs translatable <id> <true|false>         proper name flag
+ *   node scripts/words/edit.mjs difficulty <id> <1|2|3|none>           how widely the word is known
  *   node scripts/words/edit.mjs add-hint <id> <lang> <text> [type]      add a text clue
  *   node scripts/words/edit.mjs remove-hint <id> <lang> <text>          remove a text clue
  *   node scripts/words/edit.mjs type <id> <lang> <clue> <type>          type a clue (hint or link): association|synonym|broader|contrast|part|context
@@ -18,7 +19,7 @@
  */
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { REVEAL, cmp, conceptsDir, labelOf, loadMap, norm, tokens } from './lib.mjs';
+import { DIFFICULTIES, REVEAL, cmp, conceptsDir, labelOf, loadMap, norm, tokens } from './lib.mjs';
 
 export function run(argv, dir = conceptsDir) {
   const [cmd, id, ...a] = argv;
@@ -43,6 +44,13 @@ export function run(argv, dir = conceptsDir) {
     }
     case 'categories': c.categories = [...new Set(a[0].split(',').map((x) => x.trim()).filter(Boolean))].sort(cmp); need(c.categories.length, 'at least one category'); break;
     case 'translatable': c.translatable = a[0] === 'false' ? false : undefined; if (c.translatable === undefined) delete c.translatable; break;
+    case 'difficulty': {
+      const [value] = a;
+      if (value === 'none') { delete c.difficulty; break; }
+      need(DIFFICULTIES.includes(Number(value)), 'difficulty must be 1, 2, 3 or none');
+      c.difficulty = Number(value);
+      break;
+    }
     case 'add-hint': {
       const [lang, text, type = 'association'] = a;
       need(isType(type), `unknown type ${type}`);
@@ -105,6 +113,7 @@ export function run(argv, dir = conceptsDir) {
       const d = map.byId.get(dropId);
       need(d && dropId !== id, 'both concepts must exist and differ');
       c.categories = [...new Set([...c.categories, ...d.categories])].sort(cmp);
+      c.difficulty ??= d.difficulty;
       for (const [lang, l] of Object.entries(d.labels)) {
         if (!c.labels[lang]) { c.labels[lang] = l; continue; }
         const have = new Set([c.labels[lang].text, ...(c.labels[lang].aliases ?? [])].map(norm));
@@ -154,11 +163,15 @@ export function run(argv, dir = conceptsDir) {
       need(labels.es || spec.translatable === false, 'Spanish label is required');
       const nc = { id, labels, categories: [...new Set(spec.categories)].sort(cmp), hints };
       if (spec.translatable === false) nc.translatable = false;
+      if (spec.difficulty !== undefined) {
+        need(DIFFICULTIES.includes(spec.difficulty), 'difficulty must be 1, 2 or 3');
+        nc.difficulty = spec.difficulty;
+      }
       map.concepts.push(nc);
       message = `added ${id}`;
       break;
     }
-    default: throw new Error('usage: edit.mjs show|label|categories|translatable|add-hint|remove-hint|type|link|unlink|delete|merge|rename|clue-only|add <id> ...');
+    default: throw new Error('usage: edit.mjs show|label|categories|translatable|difficulty|add-hint|remove-hint|type|link|unlink|delete|merge|rename|clue-only|add <id> ...');
   }
   const line = (o) => JSON.stringify(o);
   writeFileSync(join(dir, 'concepts.jsonl'), [...map.concepts].sort((x, y) => cmp(x.id, y.id)).map(line).join('\n') + '\n');

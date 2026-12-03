@@ -95,6 +95,15 @@ class ConceptSourcesValidationTest {
     }
 
     @Test
+    fun `difficulty is a level from 1 to 3 when present`() {
+        assertNone(
+            "Difficulty must be 1, 2 or 3",
+            concepts.filter { c -> c["difficulty"]?.let { it.toString() !in DIFFICULTIES } == true }
+                .map { "${it.id}: ${it["difficulty"]}" }
+        )
+    }
+
+    @Test
     fun `categories exist and are not empty`() {
         assertNone("Concept without categories", concepts.filter { it.arr("categories").isEmpty() }.map { it.id })
         assertNone(
@@ -128,6 +137,8 @@ class ConceptSourcesValidationTest {
 
     private companion object {
         val ID_PATTERN = Regex("^[a-z0-9]+(-[a-z0-9]+)*(~[a-z0-9]+(-[a-z0-9]+)*)?$")
+        /** As written in the file: unquoted JSON numbers. */
+        val DIFFICULTIES = setOf("1", "2", "3")
         val TYPES = setOf("association", "context", "part", "broader", "contrast", "synonym")
     }
 }

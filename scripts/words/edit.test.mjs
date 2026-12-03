@@ -92,3 +92,14 @@ test('clue-only is set and cleared', () => {
   run(['clue-only', 'casa', 'false'], dir);
   assert.equal(read(dir, 'concepts.jsonl')[0].clueOnly, undefined);
 });
+
+test('difficulty can be set, changed and removed, and survives a merge', () => {
+  const dir = setup();
+  run(['difficulty', 'hogar', '2'], dir);
+  assert.equal(read(dir, 'concepts.jsonl').find((c) => c.id === 'hogar').difficulty, 2);
+  assert.throws(() => run(['difficulty', 'casa', '4'], dir), /1, 2, 3 or none|1, 2 or 3/);
+  run(['merge', 'casa', 'hogar'], dir);
+  assert.equal(read(dir, 'concepts.jsonl')[0].difficulty, 2);
+  run(['difficulty', 'casa', 'none'], dir);
+  assert.equal('difficulty' in read(dir, 'concepts.jsonl')[0], false);
+});
