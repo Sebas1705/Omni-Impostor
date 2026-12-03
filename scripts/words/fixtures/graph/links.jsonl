@@ -11,3 +11,14 @@
 {"from":"thin","to":"zoo","type":"association","w":3}
 {"from":"thin","to":"lion","type":"nonsense","w":3}
 {"from":"spiderman","to":"jungle-topic","type":"association","w":3}
+{"from":"lion","to":"tiger","type":"similar","w":5}
+{"from":"tiger","to":"lion","type":"similar","w":5}
+{"from":"lion","to":"zoo","type":"similar","w":4}
+{"from":"lion","to":"cat","type":"similar","w":3,"langs":["es"]}
+{"from":"lion","to":"thin","type":"similar","w":2}
+{"from":"spiderman","to":"lion","type":"similar","w":5}
+{"from":"thin","to":"lion","type":"similar","w":3}
+{"from":"jungle-topic","to":"lion","type":"similar","w":5}
+{"from":"ghost","to":"lion","type":"similar","w":5}
+{"from":"cat","to":"lion","type":"similar","w":5}
+{"from":"cat","to":"tiger","type":"similar","w":5,"status":"draft"}

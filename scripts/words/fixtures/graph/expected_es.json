@@ -1,12 +1,12 @@
 {
   "words": [
-    {"word":"El zoo","clues":["Cuidador","Entradas","Jaulas"],"category":"animals","conceptId":"zoo"},
-    {"word":"Gato","clues":["Bigotes","León","Maullido","Ratón","El zoo","Tigre"],"reveal":"121111","category":"animals","conceptId":"cat"},
-    {"word":"León","clues":["Fantasma","Spiderman","El zoo","Felino","Melena","Rey","Tigre","Selva"],"reveal":"11121321","category":"animals","conceptId":"lion","difficulty":1},
-    {"word":"León","clues":["Fantasma","Spiderman","El zoo","Felino","Melena","Rey","Tigre","Selva"],"reveal":"11121321","category":"nature_and_weather","conceptId":"lion","difficulty":1},
-    {"word":"Poco","clues":["Dos","El zoo","Uno"],"category":"animals","conceptId":"thin"},
+    {"word":"El zoo","clues":["Cuidador","Entradas","Jaulas"],"category":"animals","conceptId":"zoo","similar":["León"]},
+    {"word":"Gato","clues":["Bigotes","León","Maullido","Ratón","El zoo","Tigre"],"reveal":"121111","category":"animals","conceptId":"cat","similar":["León"]},
+    {"word":"León","clues":["Fantasma","Spiderman","El zoo","Felino","Melena","Rey","Tigre","Selva"],"reveal":"11121321","category":"animals","conceptId":"lion","difficulty":1,"similar":["Tigre","El zoo","Gato"]},
+    {"word":"León","clues":["Fantasma","Spiderman","El zoo","Felino","Melena","Rey","Tigre","Selva"],"reveal":"11121321","category":"nature_and_weather","conceptId":"lion","difficulty":1,"similar":["Tigre","El zoo","Gato"]},
+    {"word":"Poco","clues":["Dos","El zoo","Uno"],"category":"animals","conceptId":"thin","similar":["León"]},
     {"word":"Siesta","clues":["Calor","Dormir","León","Sofá","Tarde"],"category":"culture_and_traditions","conceptId":"only-es"},
-    {"word":"Spiderman","clues":["La selva","Marvel","Peter Parker","Telaraña"],"category":"superheroes_and_comics","conceptId":"spiderman","difficulty":2},
-    {"word":"Tigre","clues":["Bengala","León","Naranja","Rayas"],"reveal":"1211","category":"animals","conceptId":"tiger","difficulty":3}
+    {"word":"Spiderman","clues":["La selva","Marvel","Peter Parker","Telaraña"],"category":"superheroes_and_comics","conceptId":"spiderman","difficulty":2,"similar":["León"]},
+    {"word":"Tigre","clues":["Bengala","León","Naranja","Rayas"],"reveal":"1211","category":"animals","conceptId":"tiger","difficulty":3,"similar":["León"]}
   ]
 }

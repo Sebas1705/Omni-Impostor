@@ -15,6 +15,8 @@ data class WordJson(
     val conceptId: String? = null,
     /** 1 everyday, 2 less common, 3 niche; absent while the concept is not rated. */
     val difficulty: Int? = null,
+    /** Labels of at most three similar words (same family, clearly another thing), best first. */
+    val similar: List<String> = emptyList(),
 )
 
 

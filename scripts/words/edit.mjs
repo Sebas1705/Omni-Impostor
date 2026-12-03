@@ -12,14 +12,22 @@
  *   node scripts/words/edit.mjs remove-hint <id> <lang> <text>          remove a text clue
  *   node scripts/words/edit.mjs type <id> <lang> <clue> <type>          type a clue (hint or link): association|synonym|broader|contrast|part|context
  *   node scripts/words/edit.mjs link <from> <to> [type]                 add a link (the label of <to> becomes a clue of <from>)
- *   node scripts/words/edit.mjs unlink <from> <to>                      remove a link
+ *   node scripts/words/edit.mjs link <from> <to> similar                add a similar word (symmetric, never a clue)
+ *   node scripts/words/edit.mjs unlink <from> <to>                      remove the clue link from <from> to <to>
+ *   node scripts/words/edit.mjs unlink <a> <b> similar                  the two are no longer similar words (both ways)
  *   node scripts/words/edit.mjs delete <id>                             delete a concept and every link that touches it
+ *
+ * A command that would break a similar link (no shared category, synonyms, a missing label) is refused: unlink it first.
+ * `merge` drops the similar links the merged concept can no longer keep and says so.
  *
  * <id> is the id shown in docs/word-map/index.html. Quote texts that contain spaces.
  */
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { DIFFICULTIES, REVEAL, cmp, conceptsDir, labelOf, loadMap, norm, tokens } from './lib.mjs';
+import {
+  DIFFICULTIES, MAX_SIMILAR, REVEAL, SIMILAR, cmp, cmpLinks, conceptsDir, dedupeLinks, isSimilar, labelOf, loadMap, norm,
+  similarProblems, similarRules, tokens,
+} from './lib.mjs';
 
 export function run(argv, dir = conceptsDir) {
   const [cmd, id, ...a] = argv;
@@ -30,9 +38,15 @@ export function run(argv, dir = conceptsDir) {
   const isType = (t) => t in REVEAL;
   if (cmd !== 'link' && cmd !== 'unlink' && cmd !== 'add') need(c, `unknown concept "${id}"`);
   let message = 'ok';
+  const brokenBefore = new Set(similarProblems(map).map((p) => p.link));
   switch (cmd) {
     case 'show':
-      return JSON.stringify({ concept: c, linksOut: map.links.filter((l) => l.from === id), linksIn: map.links.filter((l) => l.to === id).map((l) => l.from) }, null, 1);
+      return JSON.stringify({
+        concept: c,
+        linksOut: map.links.filter((l) => l.from === id),
+        linksIn: map.links.filter((l) => l.to === id && !isSimilar(l)).map((l) => l.from),
+        similar: [...new Set(map.links.filter((l) => isSimilar(l) && (l.from === id || l.to === id)).map((l) => (l.from === id ? l.to : l.from)))].sort(cmp),
+      }, null, 1);
     case 'label': {
       const [lang, text] = a;
       const clean = cleanText(text, 4);
@@ -73,7 +87,7 @@ export function run(argv, dir = conceptsDir) {
       need(isType(type), `unknown type ${type}`);
       const hint = (c.hints?.[lang] ?? []).find((h) => norm(h.t) === norm(clue));
       if (hint) { if (type === 'association') delete hint.type; else hint.type = type; break; }
-      const link = map.links.find((l) => l.from === id && (!l.langs || l.langs.includes(lang)) && norm(labelOf(map.byId.get(l.to), lang)?.text ?? '') === norm(clue));
+      const link = map.links.find((l) => l.from === id && !isSimilar(l) && (!l.langs || l.langs.includes(lang)) && norm(labelOf(map.byId.get(l.to), lang)?.text ?? '') === norm(clue));
       need(link, `"${clue}" is not a ${lang} clue of ${id}`);
       link.type = type;
       break;
@@ -81,15 +95,25 @@ export function run(argv, dir = conceptsDir) {
     case 'link': {
       const [to, type = 'association'] = a;
       need(map.byId.get(id) && map.byId.get(to) && id !== to, 'both concepts must exist and differ');
-      need(isType(type), `unknown type ${type}`);
-      need(!map.links.some((l) => l.from === id && l.to === to), 'that link already exists');
-      map.links.push({ from: id, to, type, w: 3 });
+      need(isType(type) || type === SIMILAR, `unknown type ${type}`);
+      need(!map.links.some((l) => l.from === id && l.to === to && isSimilar(l) === (type === SIMILAR)), 'that link already exists');
+      if (type !== SIMILAR) { map.links.push({ from: id, to, type, w: 3 }); break; }
+      const reason = similarRules(map)(id, to);
+      need(!reason, reason);
+      const chosen = map.links.filter((l) => l.from === id && isSimilar(l)).length;
+      need(chosen < MAX_SIMILAR, `${id} already has ${MAX_SIMILAR} similar words: unlink one first`);
+      map.links.push({ from: id, to, type, w: 5 - chosen }); // best first: a later choice ranks lower
       break;
     }
     case 'unlink': {
+      const [to, type] = a;
+      need(type === undefined || type === SIMILAR, 'usage: unlink <from> <to> [similar]');
+      const between = (l) => (l.from === id && l.to === to) || (l.from === to && l.to === id);
+      const gone = type === SIMILAR ? (l) => isSimilar(l) && between(l) : (l) => !isSimilar(l) && l.from === id && l.to === to;
       const n = map.links.length;
-      map.links = map.links.filter((l) => !(l.from === id && l.to === a[0]));
-      need(map.links.length < n, 'no such link');
+      const hasSimilar = map.links.some((l) => isSimilar(l) && between(l));
+      map.links = map.links.filter((l) => !gone(l));
+      need(map.links.length < n, hasSimilar ? `no such clue link (they are similar words: unlink ${id} ${to} similar)` : 'no such link');
       break;
     }
     case 'delete': {
@@ -125,12 +149,15 @@ export function run(argv, dir = conceptsDir) {
         c.hints[lang] ??= [];
         for (const h of hs) if (!c.hints[lang].some((x) => norm(x.t) === norm(h.t))) c.hints[lang].push(h);
       }
-      const seen = new Set();
-      map.links = map.links
-        .map((l) => ({ ...l, from: l.from === dropId ? id : l.from, to: l.to === dropId ? id : l.to }))
-        .filter((l) => l.from !== l.to && !seen.has(l.from + '>' + l.to) && seen.add(l.from + '>' + l.to));
+      map.links = dedupeLinks(map.links.map((l) => ({ ...l, from: l.from === dropId ? id : l.from, to: l.to === dropId ? id : l.to })));
       map.concepts = map.concepts.filter((x) => x.id !== dropId);
       message = `merged ${dropId} into ${id}`;
+      const broken = similarProblems(map).filter((p) => p.link.from === id || p.link.to === id);
+      if (broken.length) {
+        const gone = new Set(broken.map((p) => p.link));
+        map.links = map.links.filter((l) => !gone.has(l));
+        message += `; dropped ${broken.length} similar link(s): ${broken.map((p) => `${p.link.from} ~ ${p.link.to} (${p.reason})`).join(', ')}`;
+      }
       break;
     }
     case 'add': {
@@ -173,9 +200,13 @@ export function run(argv, dir = conceptsDir) {
     }
     default: throw new Error('usage: edit.mjs show|label|categories|translatable|difficulty|add-hint|remove-hint|type|link|unlink|delete|merge|rename|clue-only|add <id> ...');
   }
+  if (cmd !== 'merge') {
+    const broken = similarProblems(map).filter((p) => !brokenBefore.has(p.link));
+    need(!broken.length, `this would break similar words, unlink them first: ${broken.map((p) => `${p.link.from} ~ ${p.link.to} (${p.reason})`).join(', ')}`);
+  }
   const line = (o) => JSON.stringify(o);
   writeFileSync(join(dir, 'concepts.jsonl'), [...map.concepts].sort((x, y) => cmp(x.id, y.id)).map(line).join('\n') + '\n');
-  writeFileSync(join(dir, 'links.jsonl'), [...map.links].sort((x, y) => cmp(x.from, y.from) || cmp(x.to, y.to)).map(line).join('\n') + '\n');
+  writeFileSync(join(dir, 'links.jsonl'), [...map.links].sort(cmpLinks).map(line).join('\n') + '\n');
   return `${message}. Now run: node scripts/words/compile.mjs`;
 }
 

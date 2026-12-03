@@ -21,7 +21,9 @@ node scripts/words/edit.mjs add-hint <id> es "Pista"       # add a text clue
 node scripts/words/edit.mjs remove-hint <id> es "Pista"    # remove a text clue
 node scripts/words/edit.mjs type <id> es "Pista" synonym   # type a clue: association, synonym, broader, contrast, part, context
 node scripts/words/edit.mjs link <from> <to> synonym       # the label of <to> becomes a clue of <from>
-node scripts/words/edit.mjs unlink <from> <to>
+node scripts/words/edit.mjs unlink <from> <to>             # remove a clue link
+node scripts/words/edit.mjs link <from> <to> similar       # similar words (symmetric, never a clue)
+node scripts/words/edit.mjs unlink <a> <b> similar         # no longer similar words, in both directions
 node scripts/words/edit.mjs categories <id> animals,nature_and_weather
 node scripts/words/edit.mjs translatable <id> false        # proper name: the same text in every language
 node scripts/words/edit.mjs delete <id>                    # remove a concept and the links to it
@@ -31,7 +33,7 @@ After editing:
 
 ```powershell
 node scripts/words/compile.mjs                 # reports what would not play well and refreshes this page
-node --test scripts/words/words.test.mjs scripts/words/edit.test.mjs
+node --test scripts/words/words.test.mjs scripts/words/edit.test.mjs scripts/words/difficulty.test.mjs scripts/words/similar.test.mjs
 ```
 
 Then run the unit tests of `data:files` (`ConceptSourcesValidationTest`, `CompiledWordsValidationTest`) and open a pull

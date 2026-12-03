@@ -1,6 +1,8 @@
 package es.sebas1705.files
 
 import es.sebas1705.files.graph.ConceptCompiler
+import es.sebas1705.files.graph.ConceptLink
+import es.sebas1705.files.graph.ConceptMap
 import es.sebas1705.files.graph.ConceptMapParser
 import es.sebas1705.files.json.WordsJson
 import kotlinx.serialization.json.Json
@@ -46,4 +48,35 @@ class ConceptCompilerParityTest {
 
     @Test
     fun `english words equal the node compile`() = assertEquals(expected("en"), ConceptCompiler.compile(map, "en"))
+
+    @Test
+    fun `similar words are listed best first in both directions`() {
+        val spanish = ConceptCompiler.compile(map, "es").associate { it.conceptId to it.similar }
+        val english = ConceptCompiler.compile(map, "en").associate { it.conceptId to it.similar }
+        // the lion chose the tiger, the zoo and the cat (Spanish only) before the thin one; others chose it too
+        assertEquals(listOf("Tigre", "El zoo", "Gato"), spanish.getValue("lion"))
+        assertEquals(listOf("Tiger", "The zoo", "Thin"), english.getValue("lion"))
+        assertEquals(listOf("Lion"), english.getValue("cat"))
+        assertEquals(emptyList<String>(), spanish.getValue("only-es"))
+    }
+
+    @Test
+    fun `similar links never change the clues`() {
+        val without = ConceptMap(map.concepts, map.links.filter { it.type != ConceptCompiler.SIMILAR }, map.ratings)
+        // far more incoming links than the eight after which a clue counts as a hub: they must not count
+        val piled = ConceptMap(
+            map.concepts,
+            map.links + List(PILE) { ConceptLink("tiger", "lion", ConceptCompiler.SIMILAR) },
+            map.ratings
+        )
+        ConceptCompiler.LANGUAGES.forEach { lang ->
+            val plain = ConceptCompiler.compile(without, lang)
+            assertEquals(plain, ConceptCompiler.compile(map, lang).map { it.copy(similar = emptyList()) })
+            assertEquals(plain, ConceptCompiler.compile(piled, lang).map { it.copy(similar = emptyList()) })
+        }
+    }
+
+    private companion object {
+        const val PILE = 50
+    }
 }

@@ -18,6 +18,13 @@ export const MAX_REVEAL = { low: 1, normal: 2, high: 3 };
 export const LIMITS = { maxClues: 8, minClues: 3, floor: 0.2, hubK: 8 };
 /** How widely a word is known: 1 everyday, 2 less common, 3 niche or specialised (one value per concept). */
 export const DIFFICULTIES = [1, 2, 3];
+/**
+ * A `similar` link joins two words of one family that are clearly different things (tiger/lion). It is symmetric and is
+ * never a clue: it only feeds the `similar` list of a word, so it counts neither as a clue link nor towards in-degrees.
+ */
+export const SIMILAR = 'similar';
+export const MAX_SIMILAR = 3;
+export const isSimilar = (link) => link.type === SIMILAR;
 
 export const norm = (s) =>
   s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim().replace(/\s+/g, ' ').replace(/^(the|el|la|los|las|un|una)\s/, '');
@@ -77,16 +84,17 @@ export function labelOf(concept, lang) {
   return undefined;
 }
 
-/** In-degree of every concept over approved links (language neutral). */
+/** In-degree of every concept over approved clue links (language neutral). */
 export function inDegrees(links) {
   const m = new Map();
-  for (const l of links.filter(approved)) m.set(l.to, (m.get(l.to) ?? 0) + 1);
+  for (const l of links.filter((x) => approved(x) && !isSimilar(x))) m.set(l.to, (m.get(l.to) ?? 0) + 1);
   return m;
 }
 
 /**
- * Compiles one concept for one language: returns { clues, notes } or null when the concept has no label there.
+ * Compiles one concept for one language: returns { clues, similar, ... } or null when the concept has no label there.
  * clues = ranked clue texts (spec section 6); fewer than minClues means the concept cannot be emitted.
+ * similar = labels of at most MAX_SIMILAR similar words, best first (spec section 20).
  */
 const rated = (map, id, lang, text) => map.ratings?.get(`${id}|${lang}|${norm(text)}`) ?? 1;
 
@@ -120,17 +128,107 @@ export function compileConcept(concept, lang, level, map, inDeg) {
     reveal: clues.map((c) => REVEAL[c.type]),
     available: usable.length,
     atNormal: usable.filter((c) => REVEAL[c.type] <= MAX_REVEAL.normal).length,
+    similar: similarLabels(concept, lang, own, map),
   };
+}
+
+/**
+ * The partners of the concept over `similar` links, whichever end it is. Its own choices (links from it) come first,
+ * then the concepts that chose it; each group by weight, then label. `own` holds the normalised texts of the concept.
+ */
+function similarLabels(concept, lang, own, map) {
+  const found = [];
+  for (const p of map.similar?.get(concept.id) ?? []) {
+    if (p.langs && !p.langs.includes(lang)) continue;
+    const other = map.byId.get(p.id);
+    const label = other && approved(other) && !other.clueOnly ? labelOf(other, lang) : undefined;
+    if (label && !own.has(norm(label.text))) found.push({ ...p, text: label.text });
+  }
+  const seen = new Set();
+  return found
+    .sort((a, b) => Number(b.chosen) - Number(a.chosen) || b.w - a.w || cmp(a.text, b.text) || cmp(a.id, b.id))
+    .filter((p) => !seen.has(norm(p.text)) && seen.add(norm(p.text)))
+    .slice(0, MAX_SIMILAR)
+    .map((p) => p.text);
 }
 
 export function indexMap(map) {
   const outgoing = new Map();
+  const similar = new Map();
+  const add = (m, key, value) => { if (!m.has(key)) m.set(key, []); m.get(key).push(value); };
   for (const l of map.links.filter(approved)) {
-    if (!outgoing.has(l.from)) outgoing.set(l.from, []);
-    outgoing.get(l.from).push(l);
+    if (!isSimilar(l)) { add(outgoing, l.from, l); continue; }
+    add(similar, l.from, { id: l.to, w: l.w ?? 3, langs: l.langs, chosen: true });
+    add(similar, l.to, { id: l.from, w: l.w ?? 3, langs: l.langs, chosen: false });
   }
-  return { ...map, outgoing };
+  return { ...map, outgoing, similar };
 }
+
+const pairKey = (a, b) => (cmp(a, b) < 0 ? `${a}|${b}` : `${b}|${a}`);
+
+/** The label and aliases of a concept in a language, normalised. */
+const textsOf = (concept, lang) => {
+  const l = labelOf(concept, lang);
+  return l ? [l.text, ...(l.aliases ?? [])].map(norm) : [];
+};
+
+/** Synonyms by a synonym clue (typed link or hint, either way round) or because they are written the same. */
+function synonymTexts(a, b) {
+  return LANGS.some((lang) => {
+    const ta = textsOf(a, lang), tb = textsOf(b, lang);
+    const hinted = (from, texts) => (from.hints?.[lang] ?? []).some((h) => h.type === 'synonym' && texts.includes(norm(h.t)));
+    return ta.some((t) => tb.includes(t)) || hinted(a, tb) || hinted(b, ta);
+  });
+}
+
+/**
+ * The rules of a `similar` link (spec section 7, mirrored by ConceptSourcesValidationTest). Returns a function
+ * (from, to, langs) => why the two concepts cannot be similar words, or null when they can.
+ */
+export function similarRules(map) {
+  const byId = new Map(map.concepts.filter((c) => !c.merged).map((c) => [c.id, c]));
+  const synonymLinks = new Set(map.links.filter((l) => l.type === 'synonym').map((l) => pairKey(l.from, l.to)));
+  return (from, to, langs) => {
+    const a = byId.get(from), b = byId.get(to);
+    if (!a || !b) return `unknown concept "${a ? to : from}"`;
+    if (from === to) return 'a concept is not similar to itself';
+    if (a.clueOnly || b.clueOnly) return 'a clue-only concept is never a secret word';
+    const both = (lang) => Boolean(labelOf(a, lang) && labelOf(b, lang));
+    if (langs ? !langs.length || !langs.every(both) : !LANGS.some(both)) return 'both concepts need a label in the language of the link';
+    if (!a.categories.some((x) => b.categories.includes(x))) return 'similar words must share a category';
+    if (synonymLinks.has(pairKey(from, to)) || synonymTexts(a, b)) return 'synonyms cannot be similar words';
+    return null;
+  };
+}
+
+/** The `similar` links of the map that break a rule: [{ link, reason }]. */
+export function similarProblems(map) {
+  const rules = similarRules(map);
+  return map.links.filter(isSimilar).map((link) => ({ link, reason: rules(link.from, link.to, link.langs) })).filter((p) => p.reason);
+}
+
+/** Order of links.jsonl: by from, to; a clue link before the similar link of the same pair. */
+export const cmpLinks = (a, b) => cmp(a.from, b.from) || cmp(a.to, b.to) || Number(isSimilar(a)) - Number(isSimilar(b));
+
+/**
+ * One record per (from, to) among clue links and one among similar links. Used after merging concepts: drops self links
+ * and duplicates (the kept record covers the languages of both; a similar link keeps the better weight).
+ */
+export function dedupeLinks(links) {
+  const kept = new Map();
+  for (const l of links) {
+    if (l.from === l.to) continue;
+    const key = `${l.from}>${l.to}>${isSimilar(l) ? SIMILAR : ''}`;
+    const first = kept.get(key);
+    if (!first) { kept.set(key, l); continue; }
+    if (!isSimilar(l)) continue;
+    first.w = Math.max(first.w ?? 3, l.w ?? 3);
+    if (first.langs && l.langs) first.langs = [...new Set([...first.langs, ...l.langs])].sort(cmp);
+    else delete first.langs;
+  }
+  return [...kept.values()];
+}
+
 
 /** Flat files content: { "category_lang": [ {word, clues, category, conceptId} ] }, entries sorted by word. */
 export function compileAll(map, level = 'high') {
@@ -149,8 +247,9 @@ export function compileAll(map, level = 'high') {
       // `reveal` (one digit per clue: 1 weak, 2 medium, 3 strong giveaway) is only written when some clue is not level 1
       const reveal = r.reveal.every((x) => x === 1) ? undefined : r.reveal.join('');
       const difficulty = DIFFICULTIES.includes(concept.difficulty) ? concept.difficulty : undefined;
+      const similar = r.similar.length ? r.similar : undefined;
       for (const category of concept.categories) {
-        (files[`${category}_${lang}`] ??= []).push({ word: r.label, clues: r.clues, reveal, category, conceptId: concept.id, difficulty });
+        (files[`${category}_${lang}`] ??= []).push({ word: r.label, clues: r.clues, reveal, category, conceptId: concept.id, difficulty, similar });
       }
     }
   }
@@ -160,6 +259,6 @@ export function compileAll(map, level = 'high') {
 
 /** Same layout as the hand-written files: CRLF, 2/4 space indent, one entry per line, no BOM. */
 export function serialize(entries) {
-  const lines = entries.map((e) => `    ${JSON.stringify({ word: e.word, clues: e.clues, ...(e.reveal ? { reveal: e.reveal } : {}), category: e.category, conceptId: e.conceptId, ...(e.difficulty ? { difficulty: e.difficulty } : {}) })}`);
+  const lines = entries.map((e) => `    ${JSON.stringify({ word: e.word, clues: e.clues, ...(e.reveal ? { reveal: e.reveal } : {}), category: e.category, conceptId: e.conceptId, ...(e.difficulty ? { difficulty: e.difficulty } : {}), ...(e.similar ? { similar: e.similar } : {}) })}`);
   return `{\r\n  "words": [\r\n${lines.join(',\r\n')}\r\n  ]\r\n}`;
 }
