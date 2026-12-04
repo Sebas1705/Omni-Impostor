@@ -470,3 +470,20 @@ A word answered with `[]` leaves no mark, so a later export offers it again.
 link. `rename` and `delete` carry or remove the links. A command that would invalidate a similar link (categories,
 clue-only, a synonym type, a label) is refused until it is unlinked. Merging concepts, and applying label or clue type
 proposals, drop the similar links that stop being valid and list them.
+
+## 21. Difficulty batch 1 reviewed and applied
+
+Animals, food and drinks, home and furniture and professions: 947 concepts, including those of other primary categories
+that also belong to one of the four, so each of the four lists is fully rated in both languages. Two independent AI passes
+agreed on 860 and disagreed on 87 (9.2 %, only one by two levels). The owner accepted a suggested value for every
+disputed concept without changing any, and the agreed values as proposed.
+
+| List (es and en) | Level 1 | Level 2 | Level 3 |
+|---|---|---|---|
+| `animals` | 141 | 33 | 25 |
+| `food_and_drinks` | 149 | 56 | 43 |
+| `home_and_furniture` | 212 | 37 | 8 |
+| `professions` | 186 | 50 | 7 |
+
+Applying also gave `metamorphosis` its sense tag (`metamorphosis~science-biology`): its Spanish label matches that of the
+book *La Metamorfosis*. 7248 concepts are still unrated.

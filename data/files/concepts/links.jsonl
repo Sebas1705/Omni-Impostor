@@ -265,7 +265,7 @@
 {"from":"anesthesiologist","to":"medico","type":"broader","w":3,"langs":["en"]}
 {"from":"anfibio","to":"agua","type":"association","w":3,"langs":["en","es"]}
 {"from":"anfibio","to":"huevo","type":"association","w":3,"langs":["en","es"]}
-{"from":"anfibio","to":"metamorphosis","type":"association","w":3,"langs":["es"]}
+{"from":"anfibio","to":"metamorphosis~science-biology","type":"association","w":3,"langs":["es"]}
 {"from":"anfibio","to":"piel","type":"association","w":3,"langs":["en","es"]}
 {"from":"anfibio","to":"rana","type":"association","w":3,"langs":["en","es"]}
 {"from":"anfibio","to":"tierra","type":"association","w":3,"langs":["es"]}
@@ -3583,7 +3583,7 @@
 {"from":"marine-le-pen","to":"francia","type":"association","w":3,"langs":["en"]}
 {"from":"marine-le-pen","to":"politico","type":"broader","w":3,"langs":["en"]}
 {"from":"mario-draghi","to":"italia","type":"association","w":3,"langs":["es"]}
-{"from":"mariposa","to":"metamorphosis","type":"association","w":3,"langs":["en"]}
+{"from":"mariposa","to":"metamorphosis~science-biology","type":"association","w":3,"langs":["en"]}
 {"from":"mariposa","to":"seda","type":"association","w":3,"langs":["en","es"]}
 {"from":"mariposa","to":"vuelo","type":"association","w":3,"langs":["en","es"]}
 {"from":"mariquita","to":"insecto","type":"broader","w":3,"langs":["es"]}
@@ -3705,8 +3705,8 @@
 {"from":"metal-gear-solid","to":"mision","type":"association","w":3,"langs":["en","es"]}
 {"from":"metal-gear-solid","to":"soldado","type":"association","w":3,"langs":["en","es"]}
 {"from":"metallica","to":"heavy-metal","type":"association","w":3,"langs":["en"]}
-{"from":"metamorphosis","to":"mariposa","type":"association","w":3,"langs":["es"]}
-{"from":"metamorphosis","to":"rana","type":"association","w":3,"langs":["es"]}
+{"from":"metamorphosis~science-biology","to":"mariposa","type":"association","w":3,"langs":["es"]}
+{"from":"metamorphosis~science-biology","to":"rana","type":"association","w":3,"langs":["es"]}
 {"from":"metano","to":"combustible","type":"association","w":3,"langs":["en","es"]}
 {"from":"metano","to":"vaca","type":"association","w":3,"langs":["en","es"]}
 {"from":"meteor-shower","to":"luz","type":"association","w":3,"langs":["en"]}
