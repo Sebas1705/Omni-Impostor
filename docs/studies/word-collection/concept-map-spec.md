@@ -487,3 +487,20 @@ disputed concept without changing any, and the agreed values as proposed.
 
 Applying also gave `metamorphosis` its sense tag (`metamorphosis~science-biology`): its Spanish label matches that of the
 book *La Metamorfosis*. 7248 concepts are still unrated.
+
+## 22. Difficulty batch 2 reviewed and applied
+
+Movies and series, music, nature and weather, sports and transport: 1021 more concepts, chosen as in batch 1 so that each
+of the five lists is fully rated in both languages. Two independent AI passes agreed on 906 and disagreed on 115
+(11.3 %). The owner accepted a suggested value for every disputed concept without changing any, and the agreed values as
+proposed.
+
+| List (es and en) | Level 1 | Level 2 | Level 3 |
+|---|---|---|---|
+| `movies_and_series` | 100 | 68 | 5 |
+| `music` | 115 | 88 | 36 |
+| `nature_and_weather` | 139 | 45 | 30 |
+| `sports` | 113 | 57 | 31 |
+| `transport` | 138 | 52 | 12 |
+
+6227 concepts are still unrated.
