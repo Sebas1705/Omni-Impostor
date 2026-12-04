@@ -1,6 +1,7 @@
 package es.sebas1705.settings.components
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -58,35 +59,44 @@ internal fun GameplaySettingsCard(
             }
         }
 
-        Text(
-            text = stringResource(R.string.core_resources_settings_clue_help),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(AppDimens.spacing.sm)
-        ) {
-            listOf(ClueHelp.Low, ClueHelp.Normal, ClueHelp.High).forEach { help ->
-                FilterChip(
-                    selected = settings.clueHelp == help,
-                    onClick = { actions.onUpdateClueHelp(help) },
-                    label = {
-                        Text(
-                            text = when (help) {
-                                ClueHelp.Low -> stringResource(R.string.core_resources_settings_clue_help_low)
-                                ClueHelp.Normal -> stringResource(R.string.core_resources_settings_clue_help_normal)
-                                ClueHelp.High -> stringResource(R.string.core_resources_settings_clue_help_high)
-                            }
-                        )
-                    }
-                )
-            }
+        if (uiState.clueHelpApplies) {
+            ClueHelpSelector(selected = settings.clueHelp, onSelect = actions.onUpdateClueHelp)
         }
-        Text(
-            text = stringResource(R.string.core_resources_settings_clue_help_hint),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
     }
+}
+
+/** How much the impostor's clue may give away; hidden while the game setup gives impostors no clue. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ColumnScope.ClueHelpSelector(selected: ClueHelp, onSelect: (ClueHelp) -> Unit) {
+    Text(
+        text = stringResource(R.string.core_resources_settings_clue_help),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+    FlowRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(AppDimens.spacing.sm)
+    ) {
+        listOf(ClueHelp.Low, ClueHelp.Normal, ClueHelp.High).forEach { help ->
+            FilterChip(
+                selected = selected == help,
+                onClick = { onSelect(help) },
+                label = {
+                    Text(
+                        text = when (help) {
+                            ClueHelp.Low -> stringResource(R.string.core_resources_settings_clue_help_low)
+                            ClueHelp.Normal -> stringResource(R.string.core_resources_settings_clue_help_normal)
+                            ClueHelp.High -> stringResource(R.string.core_resources_settings_clue_help_high)
+                        }
+                    )
+                }
+            )
+        }
+    }
+    Text(
+        text = stringResource(R.string.core_resources_settings_clue_help_hint),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
 }

@@ -27,6 +27,7 @@ import es.sebas1705.home.nav.HomeNav
 import es.sebas1705.login.LoginScreen
 import es.sebas1705.main.AppGraph
 import es.sebas1705.models.Categories
+import es.sebas1705.models.ImpostorKind
 import es.sebas1705.models.Modes
 import es.sebas1705.models.PlayerRole
 import es.sebas1705.models.WordDifficulty
@@ -135,11 +136,12 @@ internal fun AppNavigationContent(
                     onOpenOfflineGame = {
                             players, categories, modeName, impostors, showImpostorsInResult,
                             discussionTimerSeconds, impostorsKnowEachOther, showNumOfImpostors, enabledRoles,
-                            difficulty ->
+                            difficulty, impostorKind ->
                         appNavLogI(
                             "event open_offline_game players=${players.size} categories=${categories.size} " +
                                 "mode=$modeName impostors=$impostors showImpostorsInResult=$showImpostorsInResult " +
-                                "timer=$discussionTimerSeconds impostorsKnow=$impostorsKnowEachOther difficulty=$difficulty"
+                                "timer=$discussionTimerSeconds impostorsKnow=$impostorsKnowEachOther difficulty=$difficulty " +
+                                "impostorKind=$impostorKind"
                         )
                         backStack.push(
                             AppGraph.OfflineGameScreen(
@@ -152,7 +154,8 @@ internal fun AppNavigationContent(
                                 impostorsKnowEachOther = impostorsKnowEachOther,
                                 showNumOfImpostors = showNumOfImpostors,
                                 enabledRoles = enabledRoles,
-                                difficulty = difficulty
+                                difficulty = difficulty,
+                                impostorKind = impostorKind
                             )
                         )
                     },
@@ -181,6 +184,8 @@ internal fun AppNavigationContent(
                         .toSet(),
                     difficulty = WordDifficulty.entries.firstOrNull { it.name == route.difficulty }
                         ?: WordDifficulty.Any,
+                    impostorKind = ImpostorKind.entries.firstOrNull { it.name == route.impostorKind }
+                        ?: ImpostorKind.Clue,
                     onBack = {
                         appNavLogI("event offline_back")
                         backStack.pop()

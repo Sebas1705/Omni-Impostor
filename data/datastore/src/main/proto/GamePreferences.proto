@@ -17,4 +17,6 @@ message GamePreferences {
     repeated string enabled_roles = 10;
     // Name of the WordDifficulty value; empty on installs before 1.6.0 and read as "Any".
     string difficulty = 11;
+    // Name of the ImpostorKind value; empty on installs before 1.7.0 and read as "Clue".
+    string impostor_kind = 12;
 }

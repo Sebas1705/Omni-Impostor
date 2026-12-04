@@ -6,7 +6,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import es.sebas1705.common.mvi.MVIBaseViewModel
 import es.sebas1705.common.utlis.extensions.types.logW
 import es.sebas1705.game.settings.UpdateGameModeUseCase
-import es.sebas1705.game.words.ReadDifficultyPoolUseCase
+import es.sebas1705.game.words.ReadWordPoolUseCase
 import es.sebas1705.models.Categories
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -19,7 +19,7 @@ import javax.inject.Inject
 class ModeViewModel internal constructor(
     context: Context,
     private val updateGameModeUseCase: UpdateGameModeUseCase,
-    private val readDifficultyPoolUseCase: ReadDifficultyPoolUseCase,
+    private val readWordPoolUseCase: ReadWordPoolUseCase,
     // Injectable so tests can run the background work on their own scheduler.
     private val ioDispatcher: CoroutineDispatcher,
 ) : MVIBaseViewModel<ModeState, ModeIntent>(context) {
@@ -28,8 +28,8 @@ class ModeViewModel internal constructor(
     constructor(
         @ApplicationContext context: Context,
         updateGameModeUseCase: UpdateGameModeUseCase,
-        readDifficultyPoolUseCase: ReadDifficultyPoolUseCase,
-    ) : this(context, updateGameModeUseCase, readDifficultyPoolUseCase, Dispatchers.IO)
+        readWordPoolUseCase: ReadWordPoolUseCase,
+    ) : this(context, updateGameModeUseCase, readWordPoolUseCase, Dispatchers.IO)
 
     private var poolJob: Job? = null
 
@@ -50,7 +50,7 @@ class ModeViewModel internal constructor(
         }
         return execute(ioDispatcher) {
             try {
-                val pool = readDifficultyPoolUseCase(categories)
+                val pool = readWordPoolUseCase(categories)
                 _uiState.update { it.copy(wordPool = pool) }
             } catch (e: CancellationException) {
                 throw e
@@ -73,7 +73,8 @@ class ModeViewModel internal constructor(
                 intent.impostorsKnowEachOther,
                 intent.showNumOfImpostors,
                 intent.enabledRoles,
-                intent.difficulty
+                intent.difficulty,
+                intent.impostorKind
             )
         }.onFailure { logW("save failed: ${it.message}") }
     }

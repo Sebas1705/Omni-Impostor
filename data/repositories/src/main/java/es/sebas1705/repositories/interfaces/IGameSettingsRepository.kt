@@ -21,7 +21,8 @@ interface IGameSettingsRepository {
         impostorsKnowEachOther: Boolean,
         showNumOfImpostors: Boolean,
         enabledRoles: List<String>,
-        difficulty: String
+        difficulty: String,
+        impostorKind: String
     )
 }
 

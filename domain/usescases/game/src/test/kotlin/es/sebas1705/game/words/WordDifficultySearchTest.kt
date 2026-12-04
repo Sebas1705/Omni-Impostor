@@ -5,6 +5,7 @@ import es.sebas1705.datastore.model.SettingsData
 import es.sebas1705.models.Categories
 import es.sebas1705.models.DifficultyPool
 import es.sebas1705.models.WordDifficulty
+import es.sebas1705.models.WordPool
 import es.sebas1705.repositories.interfaces.IAppSettingsRepository
 import es.sebas1705.repositories.interfaces.IWordRepository
 import kotlinx.coroutines.flow.flowOf
@@ -35,7 +36,7 @@ class WordDifficultySearchTest {
         )
     }
     private val search = SearchWordsUseCase(words, settings)
-    private val readPool = ReadDifficultyPoolUseCase(search)
+    private val readPool = ReadWordPoolUseCase(search)
     private val animals = setOf(Categories.ANIMALS)
 
     private fun docs(count: Int, level: Int?, category: String = "animals"): List<WordDoc> = List(count) {
@@ -121,7 +122,7 @@ class WordDifficultySearchTest {
         given()
 
         assertTrue(search(animals, WordDifficulty.Hard).words.isEmpty())
-        assertFalse(readPool(animals).isRated)
+        assertFalse(readPool(animals).offersDifficulty)
     }
 
     @Test
@@ -129,7 +130,7 @@ class WordDifficultySearchTest {
         val easy = docs(5, 1)
         given(easy, easy.map { it.copy(category = "nature_and_weather") }, docs(30, 2), docs(8, 3))
 
-        val pool = readPool(setOf(Categories.ANIMALS, Categories.NATURE_AND_WEATHER))
+        val pool = readPool(setOf(Categories.ANIMALS, Categories.NATURE_AND_WEATHER)).all
 
         assertTrue(pool.isRated)
         assertEquals(43, pool.count(WordDifficulty.Any))
@@ -142,7 +143,7 @@ class WordDifficultySearchTest {
 
     @Test
     fun `without categories nothing is counted`() = runTest {
-        assertEquals(DifficultyPool(), readPool(emptySet()))
+        assertEquals(WordPool(), readPool(emptySet()))
         verifyNoInteractions(words)
     }
 

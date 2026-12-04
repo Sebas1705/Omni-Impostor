@@ -6,9 +6,11 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import es.sebas1705.common.mvi.MVIBaseViewModel
 import es.sebas1705.common.utlis.extensions.types.logW
 import es.sebas1705.common.theme.ThemeContrast
+import es.sebas1705.game.settings.ObserveImpostorKindUseCase
 import es.sebas1705.models.AppLanguage
 import es.sebas1705.models.ClueHelp
 import es.sebas1705.models.DarkThemePreference
+import es.sebas1705.models.ImpostorKind
 import es.sebas1705.models.SettingsModel
 import es.sebas1705.settings.ReadSettingsUseCase
 import es.sebas1705.settings.UpdateSettingsUseCase
@@ -21,13 +23,19 @@ class AppSettingsViewModel @Inject constructor(
     @ApplicationContext context: Context,
     private val readSettingsUseCase: ReadSettingsUseCase,
     private val updateSettingsUseCase: UpdateSettingsUseCase,
+    private val observeImpostorKindUseCase: ObserveImpostorKindUseCase,
 ) : MVIBaseViewModel<AppSettingsUiState, AppSettingsIntent>(context) {
+
+    private var impostorKindJob: Job? = null
 
     override fun initState(): AppSettingsUiState = AppSettingsUiState()
 
     override fun intentHandler(intent: AppSettingsIntent): Job =
         when (intent) {
-            AppSettingsIntent.ObserveSettings -> observeSettings()
+            AppSettingsIntent.ObserveSettings -> {
+                observeImpostorKind()
+                observeSettings()
+            }
             is AppSettingsIntent.UpdateMusicVolume -> persistSettings { it.copy(musicVolume = intent.value) }
             is AppSettingsIntent.UpdateSoundVolume -> persistSettings { it.copy(soundVolume = intent.value) }
             is AppSettingsIntent.UpdateContrast -> persistSettings { it.copy(appContrast = intent.contrast) }
@@ -55,6 +63,18 @@ class AppSettingsViewModel @Inject constructor(
     private fun observeSettings() = execute(Dispatchers.IO) {
         readSettingsUseCase().collect { settings ->
             updateUi { it.copy(settings = settings) }
+        }
+    }
+
+    // The dialog asks again every time it opens, so the previous collection is dropped.
+    private fun observeImpostorKind() {
+        impostorKindJob?.cancel()
+        impostorKindJob = execute(Dispatchers.IO) {
+            runCatching {
+                observeImpostorKindUseCase().collect { kind ->
+                    updateUi { it.copy(clueHelpApplies = kind == ImpostorKind.Clue) }
+                }
+            }.onFailure { logW("observeImpostorKind failed: ${it.message}") }
         }
     }
 

@@ -13,5 +13,7 @@ data class GameModel(
     val enabledRoles: Set<PlayerRole> = emptySet(),
     /** Chosen word difficulty. It has no effect while the words are not rated, see [DifficultyPool]. */
     val difficulty: WordDifficulty = WordDifficulty.Any,
+    /** Chosen impostor kind. [ImpostorKind.SimilarWord] has no effect while [WordPool] does not offer it. */
+    val impostorKind: ImpostorKind = ImpostorKind.Clue,
 )
 

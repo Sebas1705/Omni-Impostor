@@ -26,6 +26,9 @@ object GameDefaultsMigration : DataMigration<GamePreferences> {
     // Must match WordDifficulty.Any.name. Stores that already have their defaults keep the field empty, read as this.
     const val DEFAULT_DIFFICULTY = "Any"
 
+    // Must match ImpostorKind.Clue.name. As above, an empty stored value is read as this.
+    const val DEFAULT_IMPOSTOR_KIND = "Clue"
+
     override suspend fun shouldMigrate(currentData: GamePreferences): Boolean =
         !currentData.defaultSet
 
@@ -47,6 +50,7 @@ object GameDefaultsMigration : DataMigration<GamePreferences> {
                     discussionTimerSeconds = DEFAULT_DISCUSSION_TIMER_SECONDS
                 }
                 if (current.difficulty.isEmpty()) difficulty = DEFAULT_DIFFICULTY
+                if (current.impostorKind.isEmpty()) impostorKind = DEFAULT_IMPOSTOR_KIND
                 setDefaultSet(true)
             }
             .build()

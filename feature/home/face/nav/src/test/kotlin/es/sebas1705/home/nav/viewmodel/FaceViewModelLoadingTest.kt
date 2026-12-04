@@ -1,10 +1,13 @@
 package es.sebas1705.home.nav.viewmodel
 
+import es.sebas1705.game.settings.ObserveImpostorKindUseCase
 import es.sebas1705.game.settings.ReadGameUseCase
 import es.sebas1705.models.GameModel
+import es.sebas1705.models.ImpostorKind
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
@@ -34,11 +37,13 @@ class FaceViewModelLoadingTest {
 
     private val main = StandardTestDispatcher()
     private val readGame: ReadGameUseCase = mock()
+    private val observeKind: ObserveImpostorKindUseCase = mock()
     private val loaded = CountDownLatch(1)
 
     @Before
     fun setUp() {
         Dispatchers.setMain(main)
+        whenever(observeKind.invoke()).thenReturn(flowOf(ImpostorKind.Clue))
         whenever(readGame.invoke()).thenReturn(flow {
             emit(GameModel())
             loaded.countDown()
@@ -50,7 +55,7 @@ class FaceViewModelLoadingTest {
 
     @Test
     fun loading_isOff_whenSavedGameLoadsBeforeMainRunsPostedWork() {
-        val vm = FaceViewModel(RuntimeEnvironment.getApplication(), readGame)
+        val vm = FaceViewModel(RuntimeEnvironment.getApplication(), readGame, observeKind)
 
         // Load runs on IO and finishes while Main has not yet run anything queued by the constructor.
         vm.eventHandler(FaceIntent.Load)

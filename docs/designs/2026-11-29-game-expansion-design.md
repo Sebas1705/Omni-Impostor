@@ -56,6 +56,17 @@ Firebase Analytics event on game end with `difficulty`, `winner`, `rounds` (enum
 - Minimum 4 players (3 players with 1 unaware impostor is a coin flip; decision 2).
 - Interaction with roles: a Blank impostor gets no word and knows it (the classic "Mr. White"); Jester and Detective work as in section C.
 
+### As built
+- The selector is shown only when at least 20 distinct words of the selected categories have a similar word (the same
+  minimum as difficulty). While it is hidden, a stored `SimilarWord` is kept but the round plays `Clue`. While it is shown
+  with fewer than 4 players, `SimilarWord` is disabled with the reason; a round that ends up with fewer than 4 distinct
+  names falls back to `Clue`.
+- The kind is resolved before the difficulty, whose fallback is counted over the words the kind can use. The difficulty
+  control still needs the whole selection rated.
+- Vote feedback never says whether the voted player was an impostor, and debug role labels are off in this mode.
+- Whether the impostors are named on the result screen still follows that setting; both words are always shown.
+- The rules for the number of impostors are the same as with clues.
+
 ### Data
 - New link type `similar`: symmetric, same category, "same family but clearly a different thing" (tiger/lion, tea/coffee, guitar/violin). Synonyms are **excluded**: descriptions of a synonym are indistinguishable, so nobody could ever be caught.
 - Proposal kind `similar`: for each concept up to 3 target ids chosen **from the concepts of its categories** (the model sees the real ids, so it cannot invent words). Same two-pass plus owner review. Coverage is a measured acceptance criterion: report the percentage of concepts with at least one similar word per language; only those concepts are eligible in this mode.

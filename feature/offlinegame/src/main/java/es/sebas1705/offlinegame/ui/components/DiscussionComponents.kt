@@ -177,7 +177,8 @@ internal fun DiscussionTimer(secondsLeft: Int, totalSeconds: Int, modifier: Modi
 internal fun DiscussionSessionChips(
     totalPlayers: Int,
     alivePlayers: Int,
-    impostorCount: Int,
+    /** Null hides the chip. */
+    impostorCount: Int?,
     modifier: Modifier = Modifier
 ) {
     val eliminated = totalPlayers - alivePlayers
@@ -197,11 +198,13 @@ internal fun DiscussionSessionChips(
                 icon = Icons.Outlined.RemoveCircleOutline
             )
         }
-        StatusChip(
-            text = stringResource(R.string.core_resources_info_impostors, impostorCount),
-            variant = StatusChipVariant.Warning,
-            icon = Icons.Outlined.TheaterComedy
-        )
+        if (impostorCount != null) {
+            StatusChip(
+                text = stringResource(R.string.core_resources_info_impostors, impostorCount),
+                variant = StatusChipVariant.Warning,
+                icon = Icons.Outlined.TheaterComedy
+            )
+        }
     }
 }
 
@@ -274,7 +277,8 @@ internal fun VotePlayerItem(
     index: Int,
     playerName: String,
     isAlive: Boolean,
-    role: PlayerRole,
+    /** The role named under the player in debug builds; null names nothing. */
+    debugRole: PlayerRole?,
     onVotePlayer: (Int) -> Unit
 ) {
     val cardColor by animateColorAsState(
@@ -312,10 +316,10 @@ internal fun VotePlayerItem(
                     variant = if (isAlive) StatusChipVariant.Ready else StatusChipVariant.Error,
                     icon = if (isAlive) Icons.Outlined.CheckCircle else Icons.Outlined.RemoveCircleOutline
                 )
-                if (BuildConfig.DEBUG) {
+                if (BuildConfig.DEBUG && debugRole != null) {
                     Text(
                         text = stringResource(
-                            when (role) {
+                            when (debugRole) {
                                 PlayerRole.Impostor -> R.string.core_resources_debug_impostor
                                 PlayerRole.Blank -> R.string.core_resources_debug_blank
                                 PlayerRole.Jester -> R.string.core_resources_debug_jester
@@ -377,8 +381,10 @@ private fun VotePlayerItemPreview() {
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            VotePlayerItem(0, "Ana", isAlive = true, role = PlayerRole.Civilian, onVotePlayer = {})
-            VotePlayerItem(1, "Luis", isAlive = false, role = PlayerRole.Impostor, onVotePlayer = {})
+            VotePlayerItem(0, "Ana", isAlive = true, debugRole = PlayerRole.Civilian, onVotePlayer = {})
+            VotePlayerItem(1, "Luis", isAlive = false, debugRole = PlayerRole.Impostor, onVotePlayer = {})
+            // A Similar Word game names no role.
+            VotePlayerItem(2, "Eva", isAlive = true, debugRole = null, onVotePlayer = {})
         }
     }
 }

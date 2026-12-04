@@ -44,6 +44,7 @@ import es.sebas1705.core.resources.R
 import es.sebas1705.core.resources.Sounds
 import es.sebas1705.home.nav.components.GameCoverCard
 import es.sebas1705.models.Categories
+import es.sebas1705.models.ImpostorKind
 import es.sebas1705.models.Modes
 import es.sebas1705.ui.components.AppCard
 import es.sebas1705.ui.components.PrimaryActionButton
@@ -335,7 +336,13 @@ private fun GameConfigChips(faceState: FaceState) {
             ),
             icon = if (faceState.discussionTimerSeconds <= 0) Icons.Outlined.TimerOff else Icons.Outlined.Timer
         )
-        if (faceState.impostorsKnowEachOther) {
+        if (faceState.activeImpostorKind == ImpostorKind.SimilarWord) {
+            // Impostors do not know they are impostors, so "they know each other" does not apply.
+            StatusChip(
+                text = stringResource(R.string.core_resources_game_mode_impostor_kind_similar),
+                icon = Icons.Outlined.Groups
+            )
+        } else if (faceState.impostorsKnowEachOther) {
             StatusChip(
                 text = stringResource(R.string.core_resources_game_mode_impostors_know),
                 icon = Icons.Outlined.Groups

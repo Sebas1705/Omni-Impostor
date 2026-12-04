@@ -1,5 +1,6 @@
 plugins {
     alias(libs.plugins.buildlogic.feature)
+    alias(libs.plugins.buildlogic.unit.test)
 }
 
 android {
@@ -13,7 +14,11 @@ dependencies {
     api(projects.core.resources)
 
     api(projects.domain.usescases.settings)
+    api(projects.domain.usescases.game)
     api(projects.domain.usescases.authentication)
     implementation(libs.material.icons.extended)
+
+    testImplementation(libs.kotlinx.test)
+    testImplementation(libs.mockito.kotlin)
 }
 

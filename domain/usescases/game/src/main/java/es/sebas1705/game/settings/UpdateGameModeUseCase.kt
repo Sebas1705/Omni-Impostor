@@ -1,5 +1,6 @@
 package es.sebas1705.game.settings
 
+import es.sebas1705.models.ImpostorKind
 import es.sebas1705.models.Modes
 import es.sebas1705.models.PlayerRole
 import es.sebas1705.models.WordDifficulty
@@ -17,7 +18,8 @@ class UpdateGameModeUseCase @Inject constructor(
         impostorsKnowEachOther: Boolean,
         showNumOfImpostors: Boolean,
         enabledRoles: Set<PlayerRole>,
-        difficulty: WordDifficulty
+        difficulty: WordDifficulty,
+        impostorKind: ImpostorKind
     ) = gameRepository.updateMode(
         mode.name,
         impostors,
@@ -26,7 +28,8 @@ class UpdateGameModeUseCase @Inject constructor(
         impostorsKnowEachOther,
         showNumOfImpostors,
         enabledRoles.map { it.name },
-        difficulty.name
+        difficulty.name,
+        impostorKind.name
     )
 }
 

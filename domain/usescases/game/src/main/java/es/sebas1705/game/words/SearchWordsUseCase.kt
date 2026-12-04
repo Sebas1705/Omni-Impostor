@@ -5,22 +5,29 @@ import es.sebas1705.common.utlis.extensions.types.logW
 import es.sebas1705.models.Categories
 import es.sebas1705.models.ClueHelp
 import es.sebas1705.models.DifficultyPool
+import es.sebas1705.models.ImpostorKind
 import es.sebas1705.models.WordDifficulty
 import es.sebas1705.models.WordModel
+import es.sebas1705.models.WordPool
 import es.sebas1705.repositories.interfaces.IAppSettingsRepository
 import es.sebas1705.repositories.interfaces.IWordRepository
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 
-/** The words of a search and the difficulty they were picked with, which is [WordDifficulty.Any] after a fallback. */
+/**
+ * The words of a search and what they were really picked with: [WordDifficulty.Any] and [ImpostorKind.Clue] after a
+ * fallback.
+ */
 data class WordSearchResult(
     val words: List<WordModel> = emptyList(),
     val difficulty: WordDifficulty = WordDifficulty.Any,
+    val impostorKind: ImpostorKind = ImpostorKind.Clue,
 )
 
 /**
- * Reads the game words of some categories in the language selected in app settings, narrowed to a difficulty.
+ * Reads the game words of some categories in the language selected in app settings, narrowed to an impostor kind and a
+ * difficulty.
  */
 class SearchWordsUseCase @Inject constructor(
     private val gameWordRepository: IWordRepository,
@@ -48,24 +55,39 @@ class SearchWordsUseCase @Inject constructor(
     }.getOrNull()
 
     /**
-     * The distinct words of [categories] at [difficulty]. The level is applied after the categories; when the words are
-     * not fully rated, or fewer than [DifficultyPool.MIN_WORDS] remain, every word of the categories is returned.
+     * The distinct words a round of [playerCount] players draws from [categories].
+     *
+     * First the [impostorKind] is resolved: [ImpostorKind.SimilarWord] keeps only the words with a similar word, and
+     * gives way to [ImpostorKind.Clue] with too few players or too few such words. Then the [difficulty] is applied to
+     * what is left; when the words are not fully rated, or fewer than [DifficultyPool.MIN_WORDS] remain, every level is
+     * returned.
      */
     suspend operator fun invoke(
         categories: Set<Categories>,
-        difficulty: WordDifficulty
+        difficulty: WordDifficulty,
+        impostorKind: ImpostorKind = ImpostorKind.Clue,
+        playerCount: Int = 0,
     ): WordSearchResult {
         val words = findWords(categories)
-        val pool = DifficultyPool.of(words.map { it.difficulty })
-        val applied = pool.resolve(difficulty)
-        if (applied != difficulty) {
+        val pool = WordPool.of(words)
+        val kind = pool.resolveKind(impostorKind, playerCount)
+        if (kind != impostorKind) {
             logW(
-                "SearchWordsUseCase falls back from $difficulty to $applied: rated=${pool.isRated} " +
-                    "words=${pool.count(difficulty)} unrated=${pool.unrated} total=${pool.total} " +
-                    "minimum=${DifficultyPool.MIN_WORDS}"
+                "SearchWordsUseCase falls back from $impostorKind to $kind: players=$playerCount " +
+                    "minimumPlayers=${impostorKind.minPlayers} similarWords=${pool.similar.total} " +
+                    "minimumWords=${WordPool.MIN_SIMILAR_WORDS}"
             )
         }
-        return WordSearchResult(words.filter { applied.accepts(it.difficulty) }, applied)
+        val applied = pool.resolveDifficulty(difficulty, kind)
+        if (applied != difficulty) {
+            logW(
+                "SearchWordsUseCase falls back from $difficulty to $applied: rated=${pool.offersDifficulty} " +
+                    "words=${pool.poolOf(kind).count(difficulty)} unrated=${pool.all.unrated} " +
+                    "total=${pool.poolOf(kind).total} minimum=${DifficultyPool.MIN_WORDS}"
+            )
+        }
+        val candidates = if (kind == ImpostorKind.SimilarWord) words.filter { it.similar.isNotEmpty() } else words
+        return WordSearchResult(candidates.filter { applied.accepts(it.difficulty) }, applied, kind)
     }
 
     private suspend fun findWords(categories: Set<Categories>): List<WordModel> {
@@ -92,7 +114,8 @@ class SearchWordsUseCase @Inject constructor(
                     clue = selectClues(document.clue, document.reveal, ClueHelp.fromValue(settings.clueHelp)),
                     category = category,
                     conceptId = document.conceptId,
-                    difficulty = document.difficulty
+                    difficulty = document.difficulty,
+                    similar = document.similar
                 )
             }
             // A concept in several selected categories is one word: pick uniformly over concepts, not entries.

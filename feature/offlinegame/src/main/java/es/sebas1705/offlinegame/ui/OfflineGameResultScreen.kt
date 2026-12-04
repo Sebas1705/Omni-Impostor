@@ -93,7 +93,8 @@ internal fun OfflineGameResultScreen(
                             ResultDetailsCard(
                                 word = result.word,
                                 impostorNames = result.impostorNames,
-                                showImpostors = showImpostorsInResult
+                                showImpostors = showImpostorsInResult,
+                                impostorWord = result.impostorWord
                             )
                         }
                     }
@@ -134,7 +135,10 @@ internal fun OfflineGameResultScreen(
                             )
                         }
                     }
-                    item(contentType = "rate") { ResultRateCluesButton(onClick = onRateClues) }
+                    // Similar Word impostors read no clue, so there is nothing to rate.
+                    if (result.impostorWord == null) {
+                        item(contentType = "rate") { ResultRateCluesButton(onClick = onRateClues) }
+                    }
                     item(contentType = "close") { ResultCloseButton(onBack = onBack) }
                 }
             }
@@ -155,7 +159,8 @@ internal fun OfflineGameResultScreen(
                         ResultDetailsCard(
                             word = result.word,
                             impostorNames = result.impostorNames,
-                            showImpostors = showImpostorsInResult
+                            showImpostors = showImpostorsInResult,
+                            impostorWord = result.impostorWord
                         )
                     }
                 }
@@ -182,7 +187,10 @@ internal fun OfflineGameResultScreen(
                         )
                     }
                 }
-                item(contentType = "rate") { ResultRateCluesButton(onClick = onRateClues) }
+                // Similar Word impostors read no clue, so there is nothing to rate.
+                if (result.impostorWord == null) {
+                    item(contentType = "rate") { ResultRateCluesButton(onClick = onRateClues) }
+                }
                 item(contentType = "close") { ResultCloseButton(onBack = onBack) }
             }
         }

@@ -322,7 +322,7 @@ fallback to all clues when fewer than 3 would remain).
   share a clue, as before.
 - **Not built:** the optional "similar word" impostor mode (the impostor receives a related concept instead of a clue). The
   product decisions were taken later (game expansion design, part B) and the existing links turned out to cover too few
-  words, so it needs its own reviewed data (section 20).
+  words, so it needs its own reviewed data (section 20). The mode was built afterwards and waits for that data.
 
 ## 15. Spanish labels reviewed and applied
 
@@ -416,10 +416,11 @@ words at the chosen level the round also uses every word, and the setup screen s
 
 ## 20. Similar words
 
-Design: [game expansion](../../designs/2026-11-29-game-expansion-design.md), part B. In the planned similar-word mode the
+Design: [game expansion](../../designs/2026-11-29-game-expansion-design.md), part B. In the similar-word mode the
 impostor receives a word of the same family instead of a clue. The existing links cover only a few percent of the words,
-so this is reviewed data of its own. The pipeline and both compilers exist; **no similar link has been added yet** and the
-game does not read the field.
+so this is reviewed data of its own. The pipeline, both compilers and the game mode exist; **no similar link has been
+added yet**, so the mode stays hidden. It appears for a category selection once at least 20 of its words have a similar
+word, and only those words are played in it.
 
 A similar word is *of the same family but clearly a different thing*: tiger and lion, tea and coffee, guitar and violin.
 Synonyms are excluded, since nobody could be caught describing one.
@@ -440,7 +441,7 @@ Synonyms are excluded, since nobody could be caught describing one.
   are `clueOnly`, have no label in the language or are written like the word itself are left out. The field is omitted
   when empty (`WordJson.similar` is then an empty list).
 - `node scripts/words/compile.mjs` reports the percentage of playable concepts with at least one similar word per
-  language. Only those words will be eligible for the mode.
+  language. Only those words are eligible for the mode.
 
 ### 20.2 Review flow
 

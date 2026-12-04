@@ -23,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -52,9 +53,11 @@ import es.sebas1705.common.FaceState
 import es.sebas1705.common.utlis.UiModePreviews
 import es.sebas1705.core.resources.R
 import es.sebas1705.models.DifficultyPool
+import es.sebas1705.models.ImpostorKind
 import es.sebas1705.models.Modes
 import es.sebas1705.models.PlayerRole
 import es.sebas1705.models.WordDifficulty
+import es.sebas1705.models.WordPool
 import es.sebas1705.core.resources.Sounds
 import es.sebas1705.ui.sound.LocalSoundPlayer
 import es.sebas1705.ui.theme.AppTheme
@@ -82,8 +85,11 @@ private fun roleDescription(role: PlayerRole): Int = when (role) {
 fun ModeDesign(
     modifier: Modifier = Modifier,
     faceState: FaceState = FaceState(),
-    /** Words per difficulty of the selected categories; the difficulty card only shows when they are rated. */
-    wordPool: DifficultyPool? = null,
+    /**
+     * What the words of the selected categories offer: the difficulty card only shows when they are all rated, the
+     * impostor kind card when enough of them have a similar word.
+     */
+    wordPool: WordPool? = null,
     onSave: (
         mode: Modes,
         impostors: Int,
@@ -92,8 +98,9 @@ fun ModeDesign(
         impostorsKnowEachOther: Boolean,
         selectedShowNumOfImpostors: Boolean,
         enabledRoles: Set<PlayerRole>,
-        difficulty: WordDifficulty
-    ) -> Unit = { _, _, _, _, _, _, _, _ -> },
+        difficulty: WordDifficulty,
+        impostorKind: ImpostorKind
+    ) -> Unit = { _, _, _, _, _, _, _, _, _ -> },
     onBack: () -> Unit = {}
 ) {
     val selectedModeName = rememberSaveable { mutableStateOf(faceState.mode.name) }
@@ -113,6 +120,10 @@ fun ModeDesign(
     }
     // While the difficulty card is hidden this holds the stored choice, which is saved back untouched.
     val selectedDifficultyName = rememberSaveable { mutableStateOf(faceState.difficulty.name) }
+    // Same for the impostor kind while its card is hidden.
+    val selectedKindName = rememberSaveable { mutableStateOf(faceState.impostorKind.name) }
+    // The kind a round would play with what is on screen: it decides what else applies.
+    val activeKind = activeKindOf(wordPool, selectedKindName.value, faceState.users.size)
     // Sync once from faceState in case the ViewModel loaded async after first composition.
     // rememberSaveable preserves user edits across rotation, so we only sync on first open.
     val syncedWithFaceState = rememberSaveable { mutableStateOf(false) }
@@ -127,6 +138,7 @@ fun ModeDesign(
             selectedShowNumOfImpostors.value = faceState.showNumOfImpostors
             roleSwitches.forEach { (role, state) -> state.value = role in faceState.enabledRoles }
             selectedDifficultyName.value = faceState.difficulty.name
+            selectedKindName.value = faceState.impostorKind.name
         }
     }
     val sound = LocalSoundPlayer.current
@@ -164,7 +176,8 @@ fun ModeDesign(
                         selectedImpostorsKnowEachOther.value,
                         selectedShowNumOfImpostors.value,
                         PlayerRole.specials.filter { roleSwitches.getValue(it).value && isRoleAvailable(it) }.toSet(),
-                        difficultyOf(selectedDifficultyName.value)
+                        difficultyOf(selectedDifficultyName.value),
+                        kindToSave(wordPool, selectedKindName.value, faceState.users.size)
                     )
                 }
             )
@@ -279,18 +292,13 @@ fun ModeDesign(
                 }
             }
 
-            if (wordPool?.isRated == true) {
-                item(contentType = "difficulty") {
-                    DifficultyCard(
-                        selected = difficultyOf(selectedDifficultyName.value),
-                        pool = wordPool,
-                        onSelect = {
-                            sound(Sounds.CLK_CASUAL)
-                            selectedDifficultyName.value = it.name
-                        }
-                    )
-                }
-            }
+            wordPoolCards(
+                pool = wordPool,
+                playerCount = faceState.users.size,
+                difficulty = selectedDifficultyName,
+                impostorKind = selectedKindName,
+                onSelected = { sound(Sounds.CLK_CASUAL) }
+            )
 
             item(contentType = "roles") {
                 SpecialRolesCard(
@@ -304,31 +312,49 @@ fun ModeDesign(
             }
 
             item(contentType = "post_game") {
-                AppCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    title = stringResource(R.string.core_resources_game_mode_post_game),
-                    icon = Icons.Outlined.EmojiEvents
-                ) {
-                    ModeSwitchRow(
-                        title = stringResource(R.string.core_resources_game_mode_show_impostors),
-                        description = stringResource(R.string.core_resources_game_mode_show_impostors_desc),
-                        checked = selectedShowImpostorsInResult.value,
-                        onCheckedChange = { selectedShowImpostorsInResult.value = it }
-                    )
-                    ModeSwitchRow(
-                        title = stringResource(R.string.core_resources_game_mode_impostors_know),
-                        description = stringResource(R.string.core_resources_game_mode_impostors_know_desc),
-                        checked = selectedImpostorsKnowEachOther.value,
-                        onCheckedChange = { selectedImpostorsKnowEachOther.value = it }
-                    )
-                    ModeSwitchRow(
-                        title = stringResource(R.string.core_resources_game_mode_num_impostors_know),
-                        description = stringResource(R.string.core_resources_game_mode_num_impostors_know_desc),
-                        checked = selectedShowNumOfImpostors.value,
-                        onCheckedChange = { selectedShowNumOfImpostors.value = it }
-                    )
-                }
+                PostGameCard(
+                    activeKind = activeKind,
+                    showImpostorsInResult = selectedShowImpostorsInResult,
+                    impostorsKnowEachOther = selectedImpostorsKnowEachOther,
+                    showNumOfImpostors = selectedShowNumOfImpostors
+                )
             }
+        }
+    }
+}
+
+@Composable
+private fun PostGameCard(
+    activeKind: ImpostorKind,
+    showImpostorsInResult: MutableState<Boolean>,
+    impostorsKnowEachOther: MutableState<Boolean>,
+    showNumOfImpostors: MutableState<Boolean>,
+) {
+    AppCard(
+        modifier = Modifier.fillMaxWidth(),
+        title = stringResource(R.string.core_resources_game_mode_post_game),
+        icon = Icons.Outlined.EmojiEvents
+    ) {
+        ModeSwitchRow(
+            title = stringResource(R.string.core_resources_game_mode_show_impostors),
+            description = stringResource(R.string.core_resources_game_mode_show_impostors_desc),
+            checked = showImpostorsInResult.value,
+            onCheckedChange = { showImpostorsInResult.value = it }
+        )
+        // Neither applies when impostors do not know they are impostors; the stored choices are kept.
+        if (activeKind == ImpostorKind.Clue) {
+            ModeSwitchRow(
+                title = stringResource(R.string.core_resources_game_mode_impostors_know),
+                description = stringResource(R.string.core_resources_game_mode_impostors_know_desc),
+                checked = impostorsKnowEachOther.value,
+                onCheckedChange = { impostorsKnowEachOther.value = it }
+            )
+            ModeSwitchRow(
+                title = stringResource(R.string.core_resources_game_mode_num_impostors_know),
+                description = stringResource(R.string.core_resources_game_mode_num_impostors_know_desc),
+                checked = showNumOfImpostors.value,
+                onCheckedChange = { showNumOfImpostors.value = it }
+            )
         }
     }
 }
@@ -452,7 +478,24 @@ private fun Preview() {
     AppTheme {
         ModeDesign(
             faceState = FaceState(users = persistentListOf("Ana", "Bob", "Cris", "Dani")),
-            wordPool = DifficultyPool(total = 120, byLevel = mapOf(1 to 60, 2 to 40, 3 to 20))
+            wordPool = WordPool(all = DifficultyPool(total = 120, byLevel = mapOf(1 to 60, 2 to 40, 3 to 20)))
+        )
+    }
+}
+
+@UiModePreviews
+@Composable
+private fun SimilarWordPreview() {
+    AppTheme {
+        ModeDesign(
+            faceState = FaceState(
+                users = persistentListOf("Ana", "Bob", "Cris", "Dani"),
+                impostorKind = ImpostorKind.SimilarWord
+            ),
+            wordPool = WordPool(
+                all = DifficultyPool(total = 120, unrated = 120),
+                similar = DifficultyPool(total = 48, unrated = 48)
+            )
         )
     }
 }

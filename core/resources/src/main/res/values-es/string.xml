@@ -402,4 +402,16 @@
     <string name="core_resources_debug_blank">DEBUG: Impostor en blanco</string>
     <string name="core_resources_debug_jester">DEBUG: Bufón</string>
     <string name="core_resources_debug_detective">DEBUG: Detective</string>
+    <string name="core_resources_game_mode_impostor_kind">Tipo de impostor</string>
+    <string name="core_resources_game_mode_impostor_kind_clue">Pista</string>
+    <string name="core_resources_game_mode_impostor_kind_similar">Palabra parecida</string>
+    <string name="core_resources_game_mode_impostor_kind_clue_desc">Los impostores saben quiénes son y reciben una pista sobre la palabra.</string>
+    <string name="core_resources_game_mode_impostor_kind_similar_desc">Todos reciben una palabra. Los impostores reciben una parecida y no se les dice que lo son. No se usan la ayuda al impostor, los cómplices ni el número de impostores, y nadie puede adivinar la palabra.</string>
+    <string name="core_resources_game_mode_impostor_kind_words">Palabras con alguna parecida en tus categorías: %1$d</string>
+    <string name="core_resources_game_mode_impostor_kind_needs_players">Palabra parecida requiere %1$d o más jugadores.</string>
+    <string name="core_resources_role_your_word">Tu palabra</string>
+    <string name="core_resources_swipe_card_word">Desliza la carta hacia arriba para ver tu palabra.</string>
+    <string name="core_resources_all_revealed_body_word">Todos han visto su carta. Puede empezar el debate.</string>
+    <string name="core_resources_result_civilian_word_label">La palabra de los civiles era</string>
+    <string name="core_resources_result_impostor_word_label">La palabra de los impostores era</string>
 </resources>

@@ -13,5 +13,6 @@ data class WordDoc(
     val conceptId: String? = null,
     val reveal: String? = null,
     val difficulty: Int? = null,
+    val similar: List<String> = emptyList(),
 ) : Document(id)
 

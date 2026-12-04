@@ -2,6 +2,7 @@ package es.sebas1705.analytics
 
 import android.os.Bundle
 import es.sebas1705.analytics.config.EventLog
+import es.sebas1705.models.ImpostorKind
 import es.sebas1705.models.WordDifficulty
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -22,16 +23,17 @@ class LogGameEndUseCaseTest {
     private val logEvent: LogEventUseCase = mock()
 
     @Test
-    fun `the event carries the difficulty, the winner and the rounds and nothing else`() {
-        LogGameEndUseCase(logEvent)(WordDifficulty.Hard, Winner.Civilians, 3)
+    fun `the event carries the difficulty, the winner, the rounds and the impostor kind and nothing else`() {
+        LogGameEndUseCase(logEvent)(WordDifficulty.Hard, Winner.Civilians, 3, ImpostorKind.SimilarWord)
 
         val bundle = argumentCaptor<Bundle>()
         verify(logEvent).invoke(eq(EventLog.GameEnd), bundle.capture())
         val sent = bundle.firstValue
-        assertEquals(setOf("difficulty", "winner", "rounds"), sent.keySet())
+        assertEquals(setOf("difficulty", "winner", "rounds", "impostor_kind"), sent.keySet())
         assertEquals("Hard", sent.getString("difficulty"))
         assertEquals("Civilians", sent.getString("winner"))
         assertEquals(3L, sent.getLong("rounds"))
+        assertEquals("SimilarWord", sent.getString("impostor_kind"))
         assertEquals("game_end", EventLog.GameEnd.tag)
     }
 }

@@ -35,6 +35,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import es.sebas1705.core.resources.R
 import es.sebas1705.models.Categories
+import es.sebas1705.models.ImpostorKind
 import es.sebas1705.models.Modes
 import es.sebas1705.models.PlayerRole
 import es.sebas1705.models.WordDifficulty
@@ -67,6 +68,7 @@ fun OfflineGameScreen(
     modifier: Modifier = Modifier,
     enabledRoles: Set<PlayerRole> = emptySet(),
     difficulty: WordDifficulty = WordDifficulty.Any,
+    impostorKind: ImpostorKind = ImpostorKind.Clue,
     onBack: () -> Unit = {},
     viewModel: OfflineGameViewModel = hiltViewModel()
 ) {
@@ -87,7 +89,8 @@ fun OfflineGameScreen(
                 impostorsKnowEachOther = impostorsKnowEachOther,
                 showNumOfImpostors = showNumOfImpostors,
                 enabledRoles = enabledRoles,
-                difficulty = difficulty
+                difficulty = difficulty,
+                impostorKind = impostorKind
             )
         )
     }

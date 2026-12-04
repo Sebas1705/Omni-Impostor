@@ -30,6 +30,7 @@ class GamePreferencesDataSource @Inject constructor(
             showNumOfImpostors = it.showNumOfImpostors,
             enabledRoles = it.enabledRolesList,
             difficulty = it.difficulty,
+            impostorKind = it.impostorKind,
         )
     }
 
@@ -68,6 +69,7 @@ class GamePreferencesDataSource @Inject constructor(
             .clearEnabledRoles()
             .addAllEnabledRoles(gameData.enabledRoles)
             .setDifficulty(gameData.difficulty)
+            .setImpostorKind(gameData.impostorKind)
             .build()
     }
 
@@ -79,7 +81,8 @@ class GamePreferencesDataSource @Inject constructor(
         impostorsKnowEachOther: Boolean,
         showNumOfImpostors: Boolean,
         enabledRoles: List<String>,
-        difficulty: String
+        difficulty: String,
+        impostorKind: String
     ) = gamePreferences.updateData {
         it.toBuilder()
             .setMode(mode)
@@ -91,6 +94,7 @@ class GamePreferencesDataSource @Inject constructor(
             .clearEnabledRoles()
             .addAllEnabledRoles(enabledRoles)
             .setDifficulty(difficulty)
+            .setImpostorKind(impostorKind)
             .build()
     }
 

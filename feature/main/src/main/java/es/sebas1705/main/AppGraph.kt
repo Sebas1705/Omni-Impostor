@@ -31,7 +31,8 @@ interface AppGraph: NavKey{
         val impostorsKnowEachOther: Boolean,
         val showNumOfImpostors: Boolean,
         val enabledRoles: List<String> = emptyList(),
-        val difficulty: String = "Any"
+        val difficulty: String = "Any",
+        val impostorKind: String = "Clue"
     ) : AppGraph
 
 

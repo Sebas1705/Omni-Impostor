@@ -11,5 +11,6 @@ data class GameData(
     val showNumOfImpostors: Boolean = false,
     val enabledRoles: List<String> = emptyList(),
     val difficulty: String = "Any",
+    val impostorKind: String = "Clue",
 )
 
