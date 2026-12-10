@@ -6,7 +6,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added (word difficulty data)
-- The words of Animals, Brands, Celebrities, Cities and landmarks, Food and drinks, Geography, Home and furniture, Movies and series, Music, Nature and weather, Professions, Sports, Transport and Video games have a difficulty level, so the game setup offers Any, Easy, Normal or Hard when only those categories are selected.
+- The words of Animals, Apps and platforms, Brands, Celebrities, Cities and landmarks, Food and drinks, Geography, Home and furniture, Internet and memes, Movies and series, Music, Nature and weather, Professions, Social media and streamers, Sports, Superheroes and comics, Technology, Transport and Video games have a difficulty level, so the game setup offers Any, Easy, Normal or Hard when only those categories are selected.
 
 ### Fixed (app language)
 - The language chosen in the app survives rotating the device, other configuration changes and restarting the app. It used to fall back to the system language after a rotation until the setting was changed again.

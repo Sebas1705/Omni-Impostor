@@ -521,3 +521,20 @@ as proposed.
 | `video_games` | 26 | 64 | 81 |
 
 5328 concepts are still unrated.
+
+## 24. Difficulty batch 4 reviewed and applied
+
+Apps and platforms, internet and memes, social media and streamers, superheroes and comics, and technology: 943 more
+concepts, chosen as in the earlier batches so that each of the five lists is fully rated in both languages. Two independent
+AI passes agreed on 816 and disagreed on 127 (13.5 %). The owner accepted a suggested value for every disputed concept
+without changing any, and the agreed values as proposed.
+
+| List (es and en) | Level 1 | Level 2 | Level 3 |
+|---|---|---|---|
+| `apps_and_platforms` | 76 | 51 | 49 |
+| `internet_and_memes` | 41 | 46 | 68 |
+| `social_media_and_streamers` | 92 | 44 | 43 |
+| `superheroes_and_comics` | 111 | 89 | 49 |
+| `technology` | 121 | 67 | 35 |
+
+4385 concepts are still unrated.
