@@ -504,3 +504,20 @@ proposed.
 | `transport` | 138 | 52 | 12 |
 
 6227 concepts are still unrated.
+
+## 23. Difficulty batch 3 reviewed and applied
+
+Brands, celebrities, cities and landmarks, geography and video games: 899 more concepts, chosen as in the earlier batches
+so that each of the five lists is fully rated in both languages. Two independent AI passes agreed on 766 and disagreed on
+133 (14.8 %). The owner accepted a suggested value for every disputed concept without changing any, and the agreed values
+as proposed.
+
+| List (es and en) | Level 1 | Level 2 | Level 3 |
+|---|---|---|---|
+| `brands` | 127 | 39 | 6 |
+| `celebrities` | 119 | 52 | 10 |
+| `cities_and_landmarks` | 113 | 42 | 14 |
+| `geography` | 146 | 74 | 16 |
+| `video_games` | 26 | 64 | 81 |
+
+5328 concepts are still unrated.
