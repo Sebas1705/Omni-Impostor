@@ -5,8 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
-### Added (word difficulty data)
-- The words of every category have a difficulty level, so the game setup offers Any, Easy, Normal or Hard.
+### Added (word difficulty)
+- The game setup offers a word difficulty: Any, Easy, Normal or Hard. The words of every category are rated. If fewer than 20 words of the selected categories match the level, every word is used.
+
+### Added (special roles)
+- Three optional roles, each at most once per round: Blank impostor (no word and no clue; 2 or more impostors), Jester (plays as a civilian but wins only if voted out; 5 or more players) and Detective (told two players, one of them an impostor; 5 or more players).
+
+### Added (similar word mode, not offered yet)
+- The code of an impostor kind where impostors get a word of the same family. It stays hidden until similar words are added to the word map.
 
 ### Fixed (app language)
 - The language chosen in the app survives rotating the device, other configuration changes and restarting the app. It used to fall back to the system language after a rotation until the setting was changed again.

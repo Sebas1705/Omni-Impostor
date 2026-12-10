@@ -1,0 +1,5 @@
+Novedades de la 1.6.0:
+• Roles especiales: Impostor en blanco (sin palabra ni pista), Bufón (gana solo si lo votan) y Detective. Actívalos en el modo de juego.
+• Dificultad de las palabras: juega en Fácil, Normal, Difícil o con cualquiera.
+• El idioma que elijas se mantiene al girar o reiniciar la app.
+• La carta de rol ya no queda detrás de la barra superior.
