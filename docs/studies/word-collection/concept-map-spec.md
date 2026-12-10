@@ -538,3 +538,20 @@ without changing any, and the agreed values as proposed.
 | `technology` | 121 | 67 | 35 |
 
 4385 concepts are still unrated.
+
+## 25. Difficulty batch 5 reviewed and applied
+
+Anime, art and design, books and literature, history, and mythology and fantasy: 981 more concepts, chosen as in the
+earlier batches so that each of the five lists is fully rated in both languages. Two independent AI passes agreed on 845 and
+disagreed on 136 (13.9 %), one of them by two levels. The owner accepted a suggested value for every disputed concept
+without changing any, and the agreed values as proposed.
+
+| List (es and en) | Level 1 | Level 2 | Level 3 |
+|---|---|---|---|
+| `anime` | 26 | 56 | 100 |
+| `art_and_design` | 67 | 67 | 21 |
+| `books_and_literature` | 97 | 70 | 8 |
+| `history` | 147 | 103 | 29 |
+| `mythology_and_fantasy` | 103 | 78 | 65 |
+
+3404 concepts are still unrated.
