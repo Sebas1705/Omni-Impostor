@@ -1,0 +1,5 @@
+What's new in 1.6.0:
+• Special roles: Blank impostor (no word, no clue), Jester (wins only if voted out) and Detective. Turn them on in the game mode.
+• Word difficulty: play with Easy, Normal, Hard or any word.
+• The language you choose now stays after rotating or restarting.
+• The role card no longer ends up behind the top bar.
