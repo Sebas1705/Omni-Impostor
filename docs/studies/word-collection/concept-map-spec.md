@@ -407,8 +407,8 @@ Review flow:
 5. `proposals.mjs apply <outDir>/difficulty-agreed.jsonl <outDir>/difficulty-disputed.jsonl`, then
    `node scripts/words/compile.mjs`, which reports words and average clues per level in every list.
 
-Later corrections use `edit.mjs difficulty <id> <1|2|3|none>`. Once every concept is rated, CI can require it with
-`compile.mjs --require-difficulty`; until then unrated concepts are allowed and the game treats them as before.
+Later corrections use `edit.mjs difficulty <id> <1|2|3|none>`. Every concept has been rated since batch 7, and CI requires it
+with `compile.mjs --require-difficulty`, so a new playable concept needs its level in the same change.
 
 In the game the difficulty setting is offered, and applied, only when every word of the selected categories (in the
 current language) has a level; with any of them unrated it stays hidden and every word is played. With fewer than 20

@@ -52,6 +52,8 @@ jobs:
         uses: actions/checkout@v4
       - name: Check the compiler fixture is current
         run: node scripts/words/compile.mjs --check
+      - name: Require a difficulty on every word
+        run: node scripts/words/compile.mjs --require-difficulty
       - name: Test the word tooling
         run: node --test scripts/words/words.test.mjs scripts/words/edit.test.mjs scripts/words/difficulty.test.mjs scripts/words/similar.test.mjs
   changes:
