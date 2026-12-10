@@ -5,6 +5,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [v1.6.0] - 2026-12-10
+
 ### Added (word difficulty)
 - The game setup offers a word difficulty: Any, Easy, Normal or Hard. The words of every category are rated. If fewer than 20 words of the selected categories match the level, every word is used.
 
@@ -21,6 +23,28 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The revealed card no longer stays shifted up: on tablets in landscape its icon and role title ended up behind the top bar. The card now only lifts while it is dragged, with the swipe distance measured in dp instead of raw pixels, and the face is centred in the card.
 - On short cards with a large font (a phone in landscape) the face drops the decorative icon and, if it still does not fit, scrolls and shows an arrow.
 
+<!-- Release notes generated using configuration in .github/release.yml at v1.6.0 -->
+
+## What's Changed
+### Features
+* feat(offlinegame): add Blank, Jester and Detective roles by @Sebas1705 in https://github.com/Sebas1705/Omni-Impostor/pull/45
+* feat(words): rate the difficulty of four categories by @Sebas1705 in https://github.com/Sebas1705/Omni-Impostor/pull/52
+* feat(words): rate the difficulty of five more categories by @Sebas1705 in https://github.com/Sebas1705/Omni-Impostor/pull/53
+* feat(words): rate the difficulty of five more categories by @Sebas1705 in https://github.com/Sebas1705/Omni-Impostor/pull/54
+* feat(words): rate the difficulty of five more categories by @Sebas1705 in https://github.com/Sebas1705/Omni-Impostor/pull/55
+* feat(words): rate the difficulty of five more categories by @Sebas1705 in https://github.com/Sebas1705/Omni-Impostor/pull/56
+* feat(words): rate the difficulty of five more categories by @Sebas1705 in https://github.com/Sebas1705/Omni-Impostor/pull/57
+* feat(words): rate the difficulty of the last fifteen categories by @Sebas1705 in https://github.com/Sebas1705/Omni-Impostor/pull/58
+### Documentation
+* docs(words): mark the label and clue type proposals as applied by @Sebas1705 in https://github.com/Sebas1705/Omni-Impostor/pull/42
+* docs(design): difficulty, similar-word mode and special roles by @Sebas1705 in https://github.com/Sebas1705/Omni-Impostor/pull/43
+### Bug fixes
+* Add English privacy policy, fix offline rating submit, update version defaults by @Sebas1705 in https://github.com/Sebas1705/Omni-Impostor/pull/24
+* fix(app): keep the chosen language across configuration changes by @Sebas1705 in https://github.com/Sebas1705/Omni-Impostor/pull/46
+* fix(offlinegame): keep the revealed role card below the top bar by @Sebas1705 in https://github.com/Sebas1705/Omni-Impostor/pull/47
+
+
+**Full Changelog**: https://github.com/Sebas1705/Omni-Impostor/compare/v1.5.0...v1.6.0
 ## [v1.5.0] - 2026-11-29
 
 ### Changed (concept graph at runtime)
