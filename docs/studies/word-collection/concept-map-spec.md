@@ -555,3 +555,20 @@ without changing any, and the agreed values as proposed.
 | `mythology_and_fantasy` | 103 | 78 | 65 |
 
 3404 concepts are still unrated.
+
+## 26. Difficulty batch 6 reviewed and applied
+
+Board games and tabletop, fashion and clothing, health and medicine, kitchen and cookware, and stores and retail: 950 more
+concepts, chosen as in the earlier batches so that each of the five lists is fully rated in both languages. Two independent
+AI passes agreed on 804 and disagreed on 146 (15.4 %). The owner accepted a suggested value for every disputed concept
+without changing any, and the agreed values as proposed.
+
+| List (es and en) | Level 1 | Level 2 | Level 3 |
+|---|---|---|---|
+| `board_games_and_tabletop` | 73 | 38 | 59 |
+| `fashion_and_clothing` | 124 | 51 | 15 |
+| `health_and_medicine` | 162 | 65 | 9 |
+| `kitchen_and_cookware` | 106 | 58 | 27 |
+| `stores_and_retail` | 113 | 68 | 52 |
+
+2454 concepts are still unrated.
