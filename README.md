@@ -21,7 +21,7 @@ Built on **multi-module Clean Architecture** with Firebase, Hilt, and Material D
 |---|---|
 | Offline party game | Pass-the-phone play with a local word bank (ES/EN) |
 | Special roles (optional) | Blank impostor, Jester and Detective, each switched on in the game setup (off by default) |
-| Word difficulty (once rated) | Any, Easy, Normal or Hard in the game setup. The control appears when every word of the selected categories has a rating; so far Animals, Anime, Apps and platforms, Art and design, Board games and tabletop, Books and literature, Brands, Celebrities, Cities and landmarks, Fashion and clothing, Food and drinks, Geography, Health and medicine, History, Home and furniture, Internet and memes, Kitchen and cookware, Movies and series, Music, Mythology and fantasy, Nature and weather, Professions, Social media and streamers, Sports, Stores and retail, Superheroes and comics, Technology, Transport and Video games are rated |
+| Word difficulty | Any, Easy, Normal or Hard in the game setup. Every word of the 44 categories has a rating |
 | Similar Word mode (once linked) | Impostor kind "Similar Word": impostors get a word of the same family and are not told they are impostors. 4 or more players. The control appears when at least 20 words of the selected categories have a similar word; no similar word has been added yet |
 | Animated reveal card | 3D flip reveals each player's secret word privately |
 | Word categories | 44 categories in a local word bank (ES/EN), stored on the device |

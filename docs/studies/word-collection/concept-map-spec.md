@@ -572,3 +572,29 @@ without changing any, and the agreed values as proposed.
 | `stores_and_retail` | 113 | 68 | 52 |
 
 2454 concepts are still unrated.
+
+## 27. Difficulty batch 7 reviewed and applied
+
+The last 15 categories, 2454 concepts, so every list is now fully rated in both languages. Two independent AI passes, each
+split in three groups, agreed on 1983 and disagreed on 471 (19.2 %), always by one level. The owner accepted a suggested
+value for every disputed concept without changing any, and the agreed values as proposed.
+
+| List (es) | Level 1 | Level 2 | Level 3 |
+|---|---|---|---|
+| `adult_18_plus` | 124 | 66 | 31 |
+| `business_and_finance` | 105 | 41 | 17 |
+| `cars_and_motorsport` | 100 | 64 | 18 |
+| `culture_and_traditions` | 79 | 53 | 22 |
+| `emotions_and_feelings` | 96 | 64 | 11 |
+| `holidays_and_celebrations` | 119 | 35 | 21 |
+| `office_and_stationery` | 105 | 56 | 9 |
+| `politics_and_law` | 99 | 52 | 21 |
+| `school_and_education` | 150 | 36 | 8 |
+| `science_biology` | 91 | 63 | 33 |
+| `science_chemistry` | 63 | 71 | 69 |
+| `science_physics` | 49 | 87 | 57 |
+| `space_and_astronomy` | 65 | 61 | 63 |
+| `travel_and_tourism` | 123 | 32 | 9 |
+| `values_and_ethics` | 104 | 56 | 8 |
+
+No concept is unrated: `compile.mjs --require-difficulty` passes.
